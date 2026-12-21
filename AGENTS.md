@@ -1,0 +1,11 @@
+# Working on Zamu
+
+Read `docs/BRIEF.md` first: it is the plan, and its rules win over convenience.
+
+- Dependencies are already installed. Do not run `npm install`, `npm view` or `npx` for new packages. If one is really missing, say so in your answer.
+- On Windows call `npm.cmd`, not `npm`: PowerShell blocks the `npm.ps1` shim.
+- The machine is busy. Run one command at a time. While working, test one file with `node --test test/<name>.test.ts`; run `npm.cmd run typecheck` and the whole suite once, at the end.
+- The task is finished only when every file it names exists, the type check passes and the tests pass. Do not stop after the setup, and do not leave stubs or TODOs.
+- Omega's type declarations are in `node_modules/@future-agi/*/dist`. Read them before using an API; do not guess.
+- Tests make no network calls and use no keys. Temporary folders come from `mkdtemp` and are removed afterwards.
+- Do not commit.

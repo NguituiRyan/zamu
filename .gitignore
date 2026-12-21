@@ -1,0 +1,11 @@
+node_modules/
+coverage/
+.env
+.env.*
+!.env.example
+.zamu/
+.omega/
+.scannerwork/
+*.log.tmp
+*.tmp
+.DS_Store

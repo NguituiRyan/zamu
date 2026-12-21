@@ -1,0 +1,93 @@
+import { join } from 'node:path';
+import { readJsonIfExists, writeFileAtomic } from './files.ts';
+
+export const STEPS = ['prepare', 'fix', 'check', 'submit', 'gate', 'inspect', 'land'] as const;
+export type Step = (typeof STEPS)[number];
+export type TicketStatus = 'todo' | 'working' | 'landed' | 'parked' | 'skipped';
+
+export interface Ticket {
+  id: string;
+  rule: string;
+  ruleName?: string;
+  file: string;
+  issues: { key: string; line?: number; message: string }[];
+  debtMinutes: number;
+  hint?: string;
+  status: TicketStatus;
+  attempt: number;
+  branch: string;
+  pr?: number;
+  prUrl?: string;
+  costUsd: number;
+  tirionSessions: string[];
+  outcome?: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export interface Ledger {
+  nightId: string;
+  startedAt: string;
+  endsAt: string;
+  finishedAt?: string;
+  restarts: { at: string; ticket?: string; step?: Step }[];
+  costUsd: number;
+  tickets: Ticket[];
+  baseline?: { issues: number; debtMinutes: number };
+  latest?: { issues: number; debtMinutes: number };
+}
+
+export interface LedgerStore {
+  update(change: (draft: Ledger) => void): Promise<Ledger>;
+  nextTicket(): Ticket | undefined;
+  ticket(id: string): Ticket | undefined;
+}
+
+function ledgerPath(dir: string): string {
+  return join(dir, 'ledger.json');
+}
+
+async function save(dir: string, ledger: Ledger): Promise<void> {
+  await writeFileAtomic(ledgerPath(dir), `${JSON.stringify(ledger, null, 2)}\n`);
+}
+
+function isLedger(value: unknown): value is Ledger {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Partial<Ledger>).nightId === 'string' &&
+    Array.isArray((value as Partial<Ledger>).tickets)
+  );
+}
+
+function storeFor(dir: string, initial: Ledger): LedgerStore {
+  let current = initial;
+  return {
+    async update(change) {
+      const draft = structuredClone(current);
+      change(draft);
+      await save(dir, draft);
+      current = draft;
+      return current;
+    },
+    nextTicket() {
+      return current.tickets.find((ticket) => ticket.status === 'working') ?? current.tickets.find((ticket) => ticket.status === 'todo');
+    },
+    ticket(id) {
+      return current.tickets.find((ticket) => ticket.id === id);
+    },
+  };
+}
+
+export async function openLedger(dir: string): Promise<LedgerStore | undefined> {
+  const raw = await readJsonIfExists(ledgerPath(dir));
+  if (raw === undefined) return undefined;
+  if (!isLedger(raw)) throw new Error(`${ledgerPath(dir)} is not a ledger`);
+  return storeFor(dir, raw);
+}
+
+export async function createLedger(dir: string, init: Ledger): Promise<LedgerStore> {
+  const copy = structuredClone(init);
+  await save(dir, copy);
+  return storeFor(dir, copy);
+}
