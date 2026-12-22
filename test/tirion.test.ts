@@ -17,20 +17,17 @@ const stdin = readFileSync(0, 'utf8');
 const mode = readFileSync('mode.txt', 'utf8').trim();
 const leaked = ['SONAR_TOKEN', 'GH_TOKEN'].filter((name) => process.env[name] !== undefined);
 writeFileSync(resultFile + '.log.json', JSON.stringify({
-  args, stdin, leaked,
+  args, stdin, leaked, path: process.env.PATH ?? null, lang: process.env.LANG ?? null,
   anthropic: process.env.ANTHROPIC_API_KEY ?? null,
   tirionHome: process.env.TIRION_HOME ?? null,
 }));
 if (mode === 'sleep') await new Promise((done) => setTimeout(done, 5000));
-if (mode === 'completed') {
-  writeFileSync(resultFile, JSON.stringify({
-    status: 'completed', final_text: 'Changed the thing.',
-    usage: { session: { estimated_usd_micros: 1250000 } },
-  }));
-}
-if (mode === 'failed') {
-  writeFileSync(resultFile, JSON.stringify({ status: 'failed', final_text: 'could not fix' }));
-}
+// The real result file has no top-level status: the outcome says how the run ended.
+const body = (fields) => ({ schema_version: 1, session_id: 'sess_ab12', stop_reason: 'end_turn', ...fields });
+const usage = { session: { estimated_usd_micros: 1250000 } };
+if (mode === 'completed') writeFileSync(resultFile, JSON.stringify(body({ outcome: { status: 'completed' }, exit_code: 0, final_text: 'Changed the thing.', usage })));
+if (mode === 'incomplete') writeFileSync(resultFile, JSON.stringify(body({ outcome: { status: 'incomplete', reason: 'recovery_exhausted' }, exit_code: 1, final_text: 'Changed the thing.', usage })));
+if (mode === 'failed') writeFileSync(resultFile, JSON.stringify(body({ outcome: { status: 'failed' }, exit_code: 1, final_text: 'could not fix' })));
 `;
 
 const TICKET: Ticket = {
@@ -53,6 +50,8 @@ const PARENT_ENV = {
   TIRION_HOME: 'tirion-home',
   SONAR_TOKEN: 'sonar-secret',
   GH_TOKEN: 'gh-secret',
+  PATH: '/usr/local/bin:/usr/bin',
+  LANG: 'en_US.UTF-8',
 };
 
 interface Fixture {
@@ -113,6 +112,8 @@ test('buildTask names the file, each issue with its line, message and rule, the 
   assert.match(task, /- keep diffs small/);
   assert.match(task, /NOSONAR/);
   assert.match(task, /Do not commit/);
+  assert.match(task, /Do not run the project's checks, tests or installs/);
+  assert.doesNotMatch(task, /if it is quick/);
 });
 
 test('fix launches Tirion with the documented arguments and the task on standard input', async () => {
@@ -153,7 +154,7 @@ test('a second launch of the same attempt is told it was interrupted', async () 
   });
 });
 
-test('only ANTHROPIC_API_KEY and TIRION_HOME reach Tirion, never SONAR_TOKEN or GH_TOKEN', async () => {
+test('only the listed variables reach Tirion, never SONAR_TOKEN or GH_TOKEN', async () => {
   await withFixture(async (fixture) => {
     await setMode(fixture, 'completed');
     const result = await fundiFor(fixture).fix({ ticket: TICKET, attempt: 1 });
@@ -161,6 +162,18 @@ test('only ANTHROPIC_API_KEY and TIRION_HOME reach Tirion, never SONAR_TOKEN or 
     assert.deepEqual(log.leaked, []);
     assert.equal(log.anthropic, 'anthropic-key');
     assert.equal(log.tirionHome, 'tirion-home');
+    assert.equal(log.path, PARENT_ENV.PATH);
+    assert.equal(log.lang, PARENT_ENV.LANG);
+  });
+});
+
+test('an incomplete run is done, and its summary says why Tirion stopped', async () => {
+  await withFixture(async (fixture) => {
+    await setMode(fixture, 'incomplete');
+    const result = await fundiFor(fixture).fix({ ticket: TICKET, attempt: 1 });
+    assert.equal(result.status, 'done');
+    assert.equal(result.summary, 'Tirion stopped early (recovery_exhausted). Changed the thing.');
+    assert.equal(result.costUsd, 1.25);
   });
 });
 
@@ -179,7 +192,7 @@ test('a missing result file gives status failed', async () => {
     await setMode(fixture, 'missing');
     const result = await fundiFor(fixture).fix({ ticket: TICKET, attempt: 1 });
     assert.equal(result.status, 'failed');
-    assert.equal(result.summary, '');
+    assert.equal(result.summary, 'Tirion wrote no result file.');
     assert.equal(result.costUsd, 0);
   });
 });

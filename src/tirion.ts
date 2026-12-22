@@ -46,13 +46,29 @@ export interface FundiOptions {
 export const INTERRUPTED_NOTE =
   'You were interrupted while doing this task. Look at the working copy, keep what is already right, and finish it.';
 
-const INHERITED_ENV = ['ANTHROPIC_API_KEY', 'TIRION_HOME'] as const;
+// Only these names reach Tirion. Windows names are matched without regard to case.
+const INHERITED_ENV = [
+  'PATH',
+  'PATHEXT',
+  'SystemRoot',
+  'ComSpec',
+  'TEMP',
+  'TMP',
+  'TMPDIR',
+  'HOME',
+  'USERPROFILE',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'LANG',
+  'ANTHROPIC_API_KEY',
+  'TIRION_HOME',
+] as const;
 
 const LIMITS = [
   'Limits: change only what the issues need. Keep behaviour the same.',
   'Do not add suppressions (NOSONAR, eslint-disable, @ts-ignore, @ts-expect-error, @ts-nocheck).',
   'Do not add dependencies. Do not change configuration, package.json or lockfiles. Do not commit.',
-  "Run the project's type check if it is quick.",
+  "Do not run the project's checks, tests or installs: they run right after you finish, and a failure comes back to you.",
   'Finish with one sentence saying what changed.',
 ].join('\n');
 
@@ -102,23 +118,28 @@ function tirionArgs(config: FundiConfig, session: string, resultFile: string): s
   ];
 }
 
+function foldName(name: string): string {
+  return process.platform === 'win32' ? name.toUpperCase() : name;
+}
+
 function inheritedEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  const wanted = new Set(INHERITED_ENV.map(foldName));
   const picked: Record<string, string> = {};
-  for (const name of INHERITED_ENV) {
-    const value = env[name];
-    if (value !== undefined) picked[name] = value;
+  for (const [name, value] of Object.entries(env)) {
+    if (value !== undefined && wanted.has(foldName(name))) picked[name] = value;
   }
   return picked;
 }
 
 interface TirionResultFile {
-  status?: unknown;
+  outcome?: { status?: unknown; reason?: unknown };
   final_text?: unknown;
   usage?: { session?: { estimated_usd_micros?: unknown } };
 }
 
 interface Parsed {
-  status: string;
+  outcome: string;
+  reason: string;
   summary: string;
   costUsd: number;
 }
@@ -134,15 +155,25 @@ async function readResult(file: string): Promise<Parsed | undefined> {
   const fields = raw as TirionResultFile;
   const micros = fields.usage?.session?.estimated_usd_micros;
   return {
-    status: typeof fields.status === 'string' ? fields.status : '',
+    outcome: typeof fields.outcome?.status === 'string' ? fields.outcome.status : '',
+    reason: typeof fields.outcome?.reason === 'string' ? fields.outcome.reason : '',
     summary: typeof fields.final_text === 'string' ? fields.final_text : '',
     costUsd: typeof micros === 'number' ? micros / 1e6 : 0,
   };
 }
 
+// Only a run that ran out of time is a timeout. A run Tirion ended early still counts as done:
+// the scope guard, the checks and SonarQube judge what it changed.
 function outcomeOf(record: SubagentSessionRecord, parsed: Parsed | undefined): FundiStatus {
-  if (record.status === 'timed_out' || parsed?.status === 'timeout') return 'timeout';
-  return parsed?.status === 'completed' ? 'done' : 'failed';
+  if (record.status === 'timed_out') return 'timeout';
+  if (parsed?.outcome === 'completed' || parsed?.outcome === 'incomplete') return 'done';
+  return 'failed';
+}
+
+function summaryOf(parsed: Parsed | undefined): string {
+  if (parsed === undefined) return 'Tirion wrote no result file.';
+  if (parsed.outcome !== 'incomplete') return parsed.summary;
+  return `Tirion stopped early (${parsed.reason || 'no reason given'}). ${parsed.summary}`;
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -203,7 +234,7 @@ export function createFundi(options: FundiOptions): Fundi {
           status: outcomeOf(record, parsed),
           session,
           costUsd: parsed?.costUsd ?? 0,
-          summary: parsed?.summary ?? '',
+          summary: summaryOf(parsed),
           omegaSession: record.id,
         };
       } finally {
