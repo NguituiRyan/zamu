@@ -14,7 +14,7 @@
     "start": "node src/cli.ts start",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/** --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout"
+    "coverage": "node -e \"fs.mkdirSync('coverage',{recursive:true})\" && node --test --experimental-test-coverage --test-coverage-include=src/** --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
