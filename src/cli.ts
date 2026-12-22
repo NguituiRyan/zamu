@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, type Env, type ZamuConfig } from './config.ts';
@@ -178,6 +178,27 @@ async function doctor(flags: Flags, io: CliIo): Promise<number> {
   return checks.some((check) => check.status === 'fail') ? 1 : 0;
 }
 
+const NIGHT_ID = /^night-[0-9A-Za-z-]+$/;
+
+// Edge check for --config: a .json file inside the current folder. Returns the resolved path.
+function checkedConfigPath(value: string | undefined, cwd: string): string {
+  const folder = resolve(cwd);
+  const path = resolve(folder, value ?? DEFAULT_CONFIG);
+  if (!path.endsWith('.json') || !path.startsWith(folder + sep)) {
+    throw new Error(`--config must be a .json file inside ${folder}, got ${value ?? DEFAULT_CONFIG}`);
+  }
+  return path;
+}
+
+// Edge check for a night id: a plain name whose folder lies inside runs/.
+function checkedNightId(id: string, cwd: string): string {
+  const runsDir = resolve(cwd, 'runs');
+  if (!NIGHT_ID.test(id) || !resolve(runsDir, id).startsWith(runsDir + sep)) {
+    throw new Error(`${id} is not a night id (night- followed by letters, digits or dashes)`);
+  }
+  return id;
+}
+
 // Runs one command and returns its exit code. Errors are printed as one line, never as a stack.
 export async function main(argv: string[], io: CliIo): Promise<number> {
   let flags: Flags;
@@ -205,6 +226,13 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
   } catch (error) {
     io.err(messageOf(error));
     io.err(USAGE);
+    return 1;
+  }
+  try {
+    flags.config = checkedConfigPath(flags.config, io.cwd);
+    if (command === 'report' && nightId !== undefined) nightId = checkedNightId(nightId, io.cwd);
+  } catch (error) {
+    io.err(messageOf(error));
     return 1;
   }
   switch (command) {
@@ -237,7 +265,12 @@ if (isEntry()) {
     out: (line) => console.log(line),
     err: (line) => console.error(line),
   };
-  main(process.argv.slice(2), io).then((code) => {
-    process.exitCode = code;
-  });
+  main(process.argv.slice(2), io)
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch((error: unknown) => {
+      io.err(messageOf(error));
+      process.exitCode = 1;
+    });
 }

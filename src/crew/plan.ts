@@ -2,6 +2,7 @@ import { matchesGlob } from 'node:path';
 import type { ZamuConfig } from '../config.ts';
 import type { Ticket } from '../ledger.ts';
 import { isRefusal } from '../refusal.ts';
+import { trimEdgeDashes } from '../text.ts';
 import type { SonarIssue } from '../sonar.ts';
 
 export const MAX_GROUP_ISSUES = 6;
@@ -70,10 +71,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function slug(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  return trimEdgeDashes(text.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
 }
 
 // Groups issues by rule and file. Hands-off files and non-source files are dropped, and so are

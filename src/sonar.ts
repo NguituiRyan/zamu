@@ -1,3 +1,5 @@
+import { stripTrailing } from './text.ts';
+
 export interface SonarResponse {
   status: number;
   json(): Promise<unknown>;
@@ -158,7 +160,7 @@ function toCondition(condition: RawCondition): QualityCondition {
 }
 
 export function createSonar(options: SonarOptions): Sonar {
-  const host = options.host.replace(/\/+$/, '');
+  const host = stripTrailing(options.host, '/');
   const prefix = `${options.projectKey}:`;
   const headers = { Authorization: `Bearer ${options.token}`, Accept: 'application/json' };
 

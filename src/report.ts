@@ -7,6 +7,7 @@ import { openLedger, STEPS, type Ledger, type Ticket } from './ledger.ts';
 import { clockOf, dayOf, numberBook, restartSentence, usd } from './report-format.ts';
 import { renderHtml } from './report-html.ts';
 import { renderMarkdown } from './report-text.ts';
+import { stripTrailing } from './text.ts';
 
 // One line of events.jsonl. Step events also carry their ticket, attempt, step and status.
 export interface ShiftEvent {
@@ -346,7 +347,7 @@ export async function newestNight(runsDir: string): Promise<string | undefined> 
 }
 
 export function targetOf(config: ZamuConfig): ReportTarget {
-  const host = config.sonar.host.replace(/\/+$/, '');
+  const host = stripTrailing(config.sonar.host, '/');
   const organization = config.sonar.organization === '' ? '' : `&organization=${encodeURIComponent(config.sonar.organization)}`;
   return {
     repo: config.target.repo,

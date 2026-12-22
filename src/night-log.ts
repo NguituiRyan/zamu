@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { appendLine } from './files.ts';
+import { oneLine } from './text.ts';
 
 export type Clock = () => Date;
 
@@ -25,10 +26,6 @@ export function formatLocalTime(date: Date): string {
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
   return `${day}T${clock}${sign}${pad(Math.floor(absolute / 60))}:${pad(absolute % 60)}`;
-}
-
-function oneLine(text: string): string {
-  return text.replace(/\s*\r?\n\s*/g, ' ').trim();
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

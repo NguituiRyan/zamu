@@ -34,7 +34,7 @@ const PROTECTED_FILES: RegExp[] = [
   /^\.env(\..*)?$/,
 ];
 
-const TEST_FILE = /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+const TEST_FILE = /(?:(?:^|\/)(?:__tests__|tests?)\/|\.(?:test|spec)\.[cm]?[jt]sx?$)/;
 
 const SUPPRESSIONS = ['NOSONAR', 'eslint-disable', '@ts-ignore', '@ts-expect-error', '@ts-nocheck'];
 
