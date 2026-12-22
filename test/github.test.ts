@@ -160,3 +160,41 @@ test('a failing gh command throws with its error text', async () => {
   const { gh } = github(() => ({ code: 1, stderr: 'HTTP 500: boom\n' }));
   await assert.rejects(gh.comment(9, 'hi'), /HTTP 500: boom/);
 });
+
+test('secrets never reach gh', async () => {
+  const secret = 'sonar-456';
+  const hide = (text: string) => text.split(secret).join('[hidden]');
+  const none = fakeExec((args) => {
+    if (args[0] === 'repo') return { stdout: JSON.stringify({ defaultBranchRef: { name: 'main' } }) };
+    if (args[0] === 'api') return { stdout: '1\n' };
+    if (args[0] === 'pr' && args[1] === 'list') return { stdout: '[]' };
+    if (args[0] === 'pr' && args[1] === 'create') return { stdout: `${PR_URL}\n` };
+    return undefined;
+  });
+  const noneGh = createGitHub({ exec: none.exec, repo: REPO, nightBranch: 'night-shift', hide });
+  await noneGh.ensurePullRequest({ branch: 'ticket-1', title: `Fix ${secret}`, body: `Body ${secret}` });
+  await noneGh.comment(9, `note ${secret}`);
+  await noneGh.morning({ title: `Morning ${secret}`, body: `Report ${secret}` });
+  assert.equal(callsOf(none.calls, ['pr', 'create']).length, 2);
+  for (const create of callsOf(none.calls, ['pr', 'create'])) {
+    assert.equal((create[create.indexOf('--title') + 1] ?? '').includes('[hidden]'), true);
+    assert.equal((create[create.indexOf('--body') + 1] ?? '').includes('[hidden]'), true);
+  }
+  for (const arg of none.calls.flat()) assert.equal(arg.includes(secret), false, arg);
+
+  const open = fakeExec((args) => {
+    if (args[0] === 'repo') return { stdout: JSON.stringify({ defaultBranchRef: { name: 'main' } }) };
+    if (args[0] === 'api') return { stdout: '1\n' };
+    if (args[0] === 'pr' && args[1] === 'list') {
+      return { stdout: JSON.stringify([{ number: 9, url: PR_URL, state: 'OPEN' }]) };
+    }
+    return undefined;
+  });
+  const openGh = createGitHub({ exec: open.exec, repo: REPO, nightBranch: 'night-shift', hide });
+  await openGh.morning({ title: `Morning ${secret}`, body: `Report ${secret}` });
+  const [edit] = callsOf(open.calls, ['pr', 'edit']);
+  assert.ok(edit);
+  assert.equal(edit[edit.indexOf('--title') + 1], 'Morning [hidden]');
+  assert.equal(edit[edit.indexOf('--body') + 1], 'Report [hidden]');
+  for (const arg of open.calls.flat()) assert.equal(arg.includes(secret), false, arg);
+});
