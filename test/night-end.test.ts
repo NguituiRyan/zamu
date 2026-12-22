@@ -211,6 +211,7 @@ test('the spend is in the ledger on disk after a step, before the ticket ends', 
     };
     const store = await createLedger(dir, { nightId: 'n1', startedAt: new Date(START).toISOString(), endsAt: new Date(START + 3_600_000).toISOString(), restarts: [], costUsd: 0, tickets: [ticket], seenKeys: [] });
     let seen: Ledger | undefined;
+    let attemptBegun = false;
     const ctx = {
       store,
       dir,
@@ -222,6 +223,7 @@ test('the spend is in the ledger on disk after a step, before the ticket ends', 
       maxAttempts: 2,
       attemptDeps: {},
       runAttempt: async (input: { onStep: (line: string, data: object) => void }): Promise<AttemptResult> => {
+        attemptBegun = true;
         input.onStep('fix finished', {});
         const deadline = Date.now() + 5_000;
         while (Date.now() < deadline) {
@@ -232,7 +234,7 @@ test('the spend is in the ledger on disk after a step, before the ticket ends', 
         return { ok: true, outcome: 'landed', reason: 'ok' } as unknown as AttemptResult;
       },
       networkWaitMs: 0,
-      spentUsd: () => 0.25,
+      spentUsd: () => (attemptBegun ? 0.25 : 0),
       takeSession: () => undefined,
       network: { failures: 0 },
       refusal: { clock: () => new Date(START), sleep: async () => {}, stop: undefined, log: { write: async () => {} }, lastLogged: 0, totalMs: 0 },
@@ -240,6 +242,88 @@ test('the spend is in the ledger on disk after a step, before the ticket ends', 
     await workTicket(ctx, ticket);
     assert.equal(seen?.costUsd, 0.25);
     assert.equal(seen?.tickets[0]?.status, 'working');
+  });
+});
+
+// A save of the spend that fails during a step is one log line: no unhandled rejection, the attempt lands, and the next step saves the cost.
+test('a failed spend save is logged, the attempt lands, and the next step saves the cost', async () => {
+  await withDir(async (dir) => {
+    const ticket: Ticket = {
+      id: 'T-001',
+      rule: 'S1192',
+      ruleName: 'Duplicated literals',
+      file: 'src/a.ts',
+      issues: [{ key: 'k1', line: 3, message: 'Define a constant' }],
+      debtMinutes: 5,
+      status: 'todo',
+      attempt: 0,
+      branch: 'zamu/n1/t-001-s1192-src-a',
+      costUsd: 0,
+      tirionSessions: [],
+    };
+    const store = await createLedger(dir, { nightId: 'n1', startedAt: new Date(START).toISOString(), endsAt: new Date(START + 3_600_000).toISOString(), restarts: [], costUsd: 0, tickets: [ticket], seenKeys: [] });
+    let attemptBegun = false;
+    let failed = false;
+    // The ledger's update rejects once, during a step of the attempt.
+    const flaky = {
+      ...store,
+      update: async (change: (draft: Ledger) => void) => {
+        if (attemptBegun && !failed) {
+          failed = true;
+          throw new Error('ledger file is held');
+        }
+        return store.update(change);
+      },
+    };
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const lines: string[] = [];
+    let midAttemptCost: number | undefined;
+    const ctx = {
+      store: flaky,
+      dir,
+      log: {
+        write: async (_who: string, text: string) => {
+          lines.push(text);
+        },
+      },
+      stop: new AbortController().signal,
+      clock: () => new Date(START),
+      sleep: async () => {},
+      repo: 'owner/zamu',
+      maxAttempts: 2,
+      attemptDeps: {},
+      runAttempt: async (input: { onStep: (line: string, data: object) => void }): Promise<AttemptResult> => {
+        attemptBegun = true;
+        process.once('unhandledRejection', onUnhandled);
+        input.onStep('fix finished', {});
+        await new Promise((resolveWait) => setTimeout(resolveWait, 100));
+        input.onStep('check finished', {});
+        const deadline = Date.now() + 5_000;
+        while (Date.now() < deadline) {
+          midAttemptCost = (await openLedger(dir))?.ledger().costUsd;
+          if (midAttemptCost === 0.25) break;
+          await new Promise((resolveWait) => setTimeout(resolveWait, 20));
+        }
+        return { ok: true, outcome: 'landed', reason: 'ok' } as unknown as AttemptResult;
+      },
+      networkWaitMs: 0,
+      spentUsd: () => (attemptBegun ? 0.25 : 0),
+      takeSession: () => undefined,
+      network: { failures: 0 },
+      refusal: { clock: () => new Date(START), sleep: async () => {}, stop: undefined, log: { write: async () => {} }, lastLogged: 0, totalMs: 0 },
+    } as unknown as TicketContext;
+    try {
+      await workTicket(ctx, ticket);
+    } finally {
+      process.removeListener('unhandledRejection', onUnhandled);
+    }
+    assert.deepEqual(unhandled, [], 'no rejection went unhandled');
+    assert.equal(store.ledger().tickets[0]?.status, 'landed');
+    assert.ok(lines.includes('the cost so far could not be saved: ledger file is held; the next step saves it'), 'the failed save is one log line');
+    assert.equal(midAttemptCost, 0.25, 'the next step saved the cost');
   });
 });
 

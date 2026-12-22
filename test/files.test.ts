@@ -87,7 +87,23 @@ test('renameWithRetry retries EBUSY too', async () => {
   assert.equal(calls, 2);
 });
 
-test('renameWithRetry gives up after five attempts and throws the last error', async () => {
+test('renameWithRetry keeps trying a file held for eight tries, then succeeds', async () => {
+  let calls = 0;
+  const pauses: number[] = [];
+  await renameWithRetry('a', 'b', {
+    rename: async () => {
+      calls += 1;
+      if (calls <= 8) throw lockedError('EPERM');
+    },
+    pause: async (ms) => {
+      pauses.push(ms);
+    },
+  });
+  assert.equal(calls, 9);
+  assert.ok(pauses.every((ms) => ms <= 1000), 'no pause is longer than one second');
+});
+
+test('renameWithRetry gives up after about ten seconds of pauses and throws the last error', async () => {
   let calls = 0;
   const pauses: number[] = [];
   await assert.rejects(
@@ -102,8 +118,64 @@ test('renameWithRetry gives up after five attempts and throws the last error', a
     }),
     { code: 'EPERM' },
   );
-  assert.equal(calls, 5);
-  assert.equal(pauses.length, 4);
+  const total = pauses.reduce((sum, ms) => sum + ms, 0);
+  assert.equal(calls, pauses.length + 1);
+  assert.ok(total >= 8_000 && total <= 12_000, `the pauses total ${total} ms`);
+  assert.ok(pauses.every((ms) => ms <= 1000), 'no pause is longer than one second');
+});
+
+test('renameWithRetry throws ENOSPC at once', async () => {
+  let calls = 0;
+  await assert.rejects(
+    renameWithRetry('a', 'b', {
+      rename: async () => {
+        calls += 1;
+        throw lockedError('ENOSPC');
+      },
+      pause: async () => {
+        throw new Error('should not pause');
+      },
+    }),
+    { code: 'ENOSPC' },
+  );
+  assert.equal(calls, 1);
+});
+
+test('appendLine retries a log held for eight tries, then appends the line', async () => {
+  await withTempDir(async (dir) => {
+    const target = join(dir, 'logs', 'night.log');
+    const written: string[] = [];
+    let calls = 0;
+    await appendLine(target, 'held', {
+      append: async (_path, text) => {
+        calls += 1;
+        if (calls <= 8) throw lockedError('EBUSY');
+        written.push(text);
+      },
+      pause: async () => {},
+    });
+    assert.equal(calls, 9);
+    assert.deepEqual(written, ['held\n']);
+  });
+});
+
+test('appendLine throws ENOSPC at once', async () => {
+  await withTempDir(async (dir) => {
+    let calls = 0;
+    await assert.rejects(
+      appendLine(join(dir, 'night.log'), 'full', {
+        append: async () => {
+          calls += 1;
+          throw lockedError('ENOSPC');
+        },
+        pause: async () => {
+          throw new Error('should not pause');
+        },
+      }),
+      { code: 'ENOSPC' },
+    );
+    assert.equal(calls, 1);
+  });
 });
 
 test('renameWithRetry does not retry an error that is not about a held file', async () => {

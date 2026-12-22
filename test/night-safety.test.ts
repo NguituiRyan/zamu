@@ -13,7 +13,7 @@ import { runAttempt } from '../src/crew/ticket-workflow.ts';
 import type { Exec } from '../src/exec.ts';
 import type { Ticket } from '../src/ledger.ts';
 import { createNightLog } from '../src/night-log.ts';
-import { checksRunner, redactingExec } from '../src/wire.ts';
+import { checksRunner, redactingExec, wireShift } from '../src/wire.ts';
 import { CONFIG, harness, issue, nightLedger, withDir } from './helpers/shift-harness.ts';
 
 // Point 1: a refused Scout call waits no longer than the shift has left.
@@ -129,6 +129,43 @@ test('an answered batch is never asked again', async () => {
     assert.equal(asks.get(26), 2, 'the refused batch is asked again once');
     assert.equal(asks.get(51), 1, 'the third batch is asked once');
     assert.equal(ledger.tickets.length, 60, 'every group is in the plan');
+  });
+});
+
+// Point 9: a check command sees PATH only; git and gh see PATH and the target's secret, never Zamu's two keys.
+test('check commands never see Zamu keys, and git and gh never see them either', async () => {
+  await withDir(async (dir) => {
+    const seen: { command: string[]; env: Readonly<Record<string, string | undefined>> }[] = [];
+    const exec: Exec = async (command, options) => {
+      seen.push({ command, env: options.env ?? {} });
+      return { code: 0, stdout: '', stderr: '', timedOut: false };
+    };
+    const config = { ...CONFIG, target: { ...CONFIG.target, checks: [['node', '--version']] } };
+    const wired = wireShift({
+      config,
+      env: { PATH: '/usr/bin', ANTHROPIC_API_KEY: 'sk-live-123', SONAR_TOKEN: 'sonar-456', AWS_SECRET: 'other' },
+      cwd: dir,
+      nightId: 'n1',
+      out: () => {},
+      exec,
+    });
+    await wired.deps.attempt.runChecks();
+    await wired.deps.attempt.workspace.startBranch('zamu/n1/t-001');
+    await wired.deps.attempt.github.comment(1, 'hello');
+    const check = seen.find((call) => call.command[0] === 'node');
+    const git = seen.find((call) => call.command[0] === 'git');
+    const gh = seen.find((call) => call.command[0] === 'gh');
+    assert.ok(check && git && gh, 'a check, a git and a gh command ran');
+    assert.equal(check.env.PATH, '/usr/bin');
+    assert.equal(check.env.AWS_SECRET, undefined, 'a check does not see AWS_SECRET');
+    assert.equal(check.env.ANTHROPIC_API_KEY, undefined);
+    assert.equal(check.env.SONAR_TOKEN, undefined);
+    for (const call of [git, gh]) {
+      assert.equal(call.env.PATH, '/usr/bin');
+      assert.equal(call.env.AWS_SECRET, 'other');
+      assert.equal(call.env.ANTHROPIC_API_KEY, undefined, 'git and gh do not see ANTHROPIC_API_KEY');
+      assert.equal(call.env.SONAR_TOKEN, undefined, 'git and gh do not see SONAR_TOKEN');
+    }
   });
 });
 

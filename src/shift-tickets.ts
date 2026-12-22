@@ -79,6 +79,22 @@ async function saveSpend(ctx: TicketContext): Promise<void> {
   });
 }
 
+// A save of the spend that fails is one log line; the next step saves it again, and the attempt and night go on.
+async function trySaveSpend(ctx: TicketContext): Promise<void> {
+  try {
+    await saveSpend(ctx);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    await ctx.log.write('system', `the cost so far could not be saved: ${reason}; the next step saves it`);
+  }
+}
+
+// A write is handled at once, so its rejection cannot go unhandled while the attempt runs; Promise.all still reports it after the attempt.
+function keep(writes: Promise<void>[], write: Promise<void>): void {
+  write.catch(() => undefined);
+  writes.push(write);
+}
+
 async function startTicket(ctx: TicketContext, ticket: Ticket): Promise<Ticket> {
   if (ticket.status !== 'todo') return ticket;
   const now = ctx.clock().toISOString();
@@ -203,9 +219,9 @@ export async function workTicket(ctx: TicketContext, ticket: Ticket): Promise<'c
       checkpointFile: checkpointPath(ctx.dir, started, started.attempt),
       deps: ctx.attemptDeps,
       onStep: (line, data) => {
-        writes.push(ctx.log.write('crew', line, data));
-        saved = saved.then(() => saveSpend(ctx));
-        writes.push(saved);
+        keep(writes, ctx.log.write('crew', line, data));
+        saved = saved.then(() => trySaveSpend(ctx));
+        keep(writes, saved);
       },
     });
   } catch (error) {
