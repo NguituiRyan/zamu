@@ -32,15 +32,17 @@ async function withFixture(body: (fixture: Fixture) => Promise<void>): Promise<v
   try {
     const bare = join(root, 'remote.git');
     const seed = join(root, 'seed');
-    await git(root, ['init', '--bare', '-q', '-b', 'night-shift', bare]);
-    await git(root, ['init', '-q', '-b', 'night-shift', seed]);
+    // The remote's default branch is main, so the night branch is never the default one.
+    await git(root, ['init', '--bare', '-q', '-b', 'main', bare]);
+    await git(root, ['init', '-q', '-b', 'main', seed]);
     await writeFile(join(seed, 'README.md'), 'line one\nline two\n');
     await writeFile(join(seed, 'old.txt'), 'old\n');
     await writeFile(join(seed, '.gitignore'), 'node_modules/\n');
     await git(seed, ['add', '-A']);
     await git(seed, ['commit', '-q', '-m', 'seed']);
     await git(seed, ['remote', 'add', 'origin', bare]);
-    await git(seed, ['push', '-q', 'origin', 'night-shift']);
+    await git(seed, ['push', '-q', 'origin', 'main']);
+    await git(seed, ['push', '-q', 'origin', 'main:night-shift']);
     await body({ root, bare, seed, dir: join(root, 'work') });
   } finally {
     await rm(root, { recursive: true, force: true });

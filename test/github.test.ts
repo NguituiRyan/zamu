@@ -79,11 +79,14 @@ test('ensurePullRequest creates a pull request into the night branch when none e
 });
 
 test('merge squash-merges with the head commit guard and deletes the branch', async () => {
-  const { gh, calls } = github((args) =>
-    args[1] === 'view'
+  const { gh, calls } = github((args) => {
+    if (args[0] === 'repo' && args[1] === 'view') {
+      return { stdout: JSON.stringify({ defaultBranchRef: { name: 'main' } }) };
+    }
+    return args[1] === 'view'
       ? { stdout: JSON.stringify({ number: 9, url: PR_URL, state: 'OPEN', baseRefName: 'night-shift' }) }
-      : undefined,
-  );
+      : undefined;
+  });
   await gh.merge(9, 'abc123');
   const [merge] = callsOf(calls, ['pr', 'merge']);
   assert.deepEqual(merge, [

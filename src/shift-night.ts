@@ -11,7 +11,7 @@ export interface Night {
   store: LedgerStore;
 }
 
-// The newest night that has not finished, if any. A night that finished is never resumed.
+// The newest night that has not closed, if any. A night that closed is never resumed; one that ended but did not close is taken up for its closing steps.
 export async function openNight(runsDir: string): Promise<Night | undefined> {
   const entries = await readdir(runsDir, { withFileTypes: true }).catch(() => []);
   let newest: Night | undefined;
@@ -19,7 +19,7 @@ export async function openNight(runsDir: string): Promise<Night | undefined> {
     if (!entry.isDirectory()) continue;
     const dir = join(runsDir, entry.name);
     const store = await openLedger(dir);
-    if (store === undefined || store.ledger().finishedAt !== undefined) continue;
+    if (store === undefined || store.ledger().closedAt !== undefined) continue;
     if (newest === undefined || store.ledger().startedAt > newest.store.ledger().startedAt) newest = { dir, store };
   }
   return newest;

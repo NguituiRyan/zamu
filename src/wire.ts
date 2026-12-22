@@ -280,7 +280,13 @@ export function wireShift(input: WireInput): Wired {
     sonar,
     attempt,
     report: async (dir, ledger) => {
-      await reportNight(dir, ledger, targetOf(config), (facts) => crew.clerk(facts));
+      // Once the spending cap is reached the report is written without a model call: a refused clerk
+      // makes the report use its plain opening.
+      await reportNight(dir, ledger, targetOf(config), (facts) =>
+        ledger.capReachedAt === undefined
+          ? crew.clerk(facts)
+          : Promise.reject(new Error('the spending cap was reached; no model call for the report')),
+      );
     },
     lessons: createLessons(resolve(cwd, DEFAULT_LESSONS_PATH)),
     morning: (ledger) => github.morning({ title: morningTitle(ledger), body: morningBody(ledger) }),

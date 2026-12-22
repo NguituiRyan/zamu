@@ -119,6 +119,19 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
     }
   }
 
+  // The remote's default branch, from its HEAD. The night branch must never be it: Zamu would merge into it.
+  async function assertNightNotDefault(): Promise<void> {
+    const result = await exec(['git', 'ls-remote', '--symref', 'origin', 'HEAD'], { cwd: dir });
+    if (result.code !== 0) {
+      throw new Error(`git ls-remote failed: ${result.stderr.trim() || `exit ${result.code}`}`);
+    }
+    const branch = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(result.stdout)?.[1];
+    if (branch === undefined) throw new Error('origin names no default branch');
+    if (branch === nightBranch) {
+      throw new Error(`refusing to use ${nightBranch} as the night branch: it is the default branch`);
+    }
+  }
+
   async function clone(): Promise<void> {
     await mkdir(dirname(dir), { recursive: true });
     await git(['-c', 'core.autocrlf=false', 'clone', repo.url, basename(dir)], {
@@ -134,6 +147,7 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       throw new Error(`working copy at ${dir} has origin ${origin}, expected ${repo.url}`);
     }
     await assertNightOnOrigin();
+    await assertNightNotDefault();
     await git(['fetch', '--prune', 'origin']);
   }
 

@@ -42,6 +42,8 @@ export interface Ledger {
   startedAt: string;
   endsAt: string;
   finishedAt?: string;
+  // Saved after the report is written; a night that has finishedAt but no closedAt is closed again on resume.
+  closedAt?: string;
   restarts: { at: string; ticket?: string; step?: Step }[];
   costUsd: number;
   tickets: Ticket[];

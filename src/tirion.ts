@@ -68,13 +68,15 @@ const INHERITED_ENV = [
   'ANTHROPIC_API_KEY',
 ] as const;
 
-const LIMITS = [
-  'Limits: change only what the issues need. Keep behaviour the same.',
+function issueLimits(file: string): string {
+  return [
+  `Limits: change only ${file}, the ticket's file, and no other file. Keep behaviour the same.`,
   'Do not add suppressions (NOSONAR, eslint-disable, @ts-ignore, @ts-expect-error, @ts-nocheck).',
   'Do not add dependencies. Do not change configuration, package.json or lockfiles. Do not commit.',
   "Do not run the project's checks, tests or installs: they run right after you finish, and a failure comes back to you.",
   'Finish with one sentence saying what changed.',
-].join('\n');
+  ].join('\n');
+}
 
 const TESTS_LIMITS = [
   'Limits: write only the test file named below. Do not change the source file or any other file.',
@@ -113,7 +115,7 @@ export function buildTask(ticket: Ticket, feedback?: string, lessons: readonly s
   if (feedback) parts.push(`The last attempt was sent back: ${feedback}`);
   if (lessons.length > 0) parts.push('Lessons from earlier tickets:', ...lessons.map((lesson) => `- ${lesson}`));
   parts.push('Line numbers may have moved a little since the analysis: go by the message.');
-  parts.push(tests ? TESTS_LIMITS : LIMITS);
+  parts.push(tests ? TESTS_LIMITS : issueLimits(ticket.file));
   return parts.join('\n');
 }
 

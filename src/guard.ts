@@ -126,5 +126,9 @@ export function checkScope({ changes, diff, ticket, limits, testMaxLines }: Scop
   if (!changes.some((change) => normalise(change.path) === ticketFile)) {
     reasons.push(`the ticket's file ${ticketFile} is not among the changes`);
   }
+  for (const change of changes) {
+    const path = normalise(change.path);
+    if (path !== ticketFile) reasons.push(`${path} is outside the ticket's file ${ticketFile}`);
+  }
   return { ok: reasons.length === 0, reasons };
 }

@@ -47,9 +47,12 @@ async function runLocked(config: ZamuConfig, deps: ShiftDeps, resume: boolean): 
   const run = buildRun(config, deps, night, log);
   const dispose = stopOnSignals(run);
   try {
+    // A night that ended before a crash only runs its closing steps again: it plans nothing and works on no ticket.
+    const closing = found !== undefined && run.store.ledger().finishedAt !== undefined;
     if (found === undefined) await startNight(run);
+    else if (closing) await run.log.write('system', 'the night had ended before a crash; only its closing steps run again');
     else await noteRestart(run);
-    const exit = await work(run);
+    const exit: Exit = closing ? { kind: 'ended', reason: 'the shift time ran out' } : await work(run);
     if (exit.kind === 'ended') await finishNight(run, exit.reason);
     return { nightId: run.store.ledger().nightId, finished: exit.kind === 'ended' };
   } finally {
@@ -158,13 +161,16 @@ async function noteCap(run: ShiftRun): Promise<void> {
 async function finishNight(run: ShiftRun, reason: string): Promise<void> {
   const finishedAt = run.deps.clock().toISOString();
   await run.store.update((draft) => {
-    draft.finishedAt = finishedAt;
+    if (draft.finishedAt === undefined) draft.finishedAt = finishedAt;
     draft.costUsd = spentUsd(run);
   });
   await refreshLatest(run);
   await openMorning(run);
   await run.log.write('system', `shift over: ${reason}`);
   await run.deps.report(run.dir, run.store.ledger());
+  await run.store.update((draft) => {
+    draft.closedAt = run.deps.clock().toISOString();
+  });
 }
 
 // The last SonarQube figures; when SonarQube cannot be read, the last known figures stand.

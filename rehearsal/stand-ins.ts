@@ -145,6 +145,8 @@ async function mergePr(paths: Paths, git: BareGit, state: GitHubState, args: str
 
 async function handleGh(paths: Paths, git: BareGit, state: GitHubState, args: string[]): Promise<ExecResult> {
   switch (`${args[0]} ${args[1]}`) {
+    case 'repo view':
+      return ok(JSON.stringify({ defaultBranchRef: { name: 'main' } }));
     case 'pr list': {
       const head = flag(args, '--head');
       const found = state.prs.filter((pr) => pr.head === head).map((pr) => ({ number: pr.number, url: pr.url, state: pr.state }));

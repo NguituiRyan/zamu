@@ -28,6 +28,8 @@ export interface Launch {
 }
 
 const WINDOWS_SHIMS = /^(npm|npx)(\.cmd)?$/i;
+// After a kill or the command's own exit, the result is given this long later even if the pipes stay open.
+export const GIVE_UP_MS = 10_000;
 const UNSAFE_FOR_CMD = /[\r\n\0%!"]/;
 
 function quoteForCmd(arg: string): string {
@@ -138,7 +140,13 @@ function collect(
   let stdout = '';
   let stderr = '';
   let timedOut = false;
-  const stop = (): void => killTree(child);
+  let exitCode: number | null = null;
+  let giveUp: ReturnType<typeof setTimeout> | undefined;
+  let settled = false;
+  const stop = (): void => {
+    armGiveUp();
+    killTree(child);
+  };
 
   child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
     stdout += chunk;
@@ -163,15 +171,34 @@ function collect(
 
   const finish = (): void => {
     if (timer) clearTimeout(timer);
+    if (giveUp) clearTimeout(giveUp);
     options.signal?.removeEventListener('abort', onAbort);
+  };
+  const settle = (code: number | null): void => {
+    if (settled) return;
+    settled = true;
+    finish();
+    resolve({ code, stdout, stderr, timedOut });
+  };
+  // The pipes are dropped and the child is let go, so a process that outlived the kill cannot hold the result.
+  const armGiveUp = (): void => {
+    if (giveUp !== undefined || settled) return;
+    giveUp = setTimeout(() => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      child.stdin?.destroy();
+      child.unref();
+      settle(exitCode);
+    }, GIVE_UP_MS);
   };
 
   child.on('error', (error) => {
     finish();
     reject(error);
   });
-  child.on('close', (code) => {
-    finish();
-    resolve({ code, stdout, stderr, timedOut });
+  child.on('exit', (code) => {
+    exitCode = code;
+    armGiveUp();
   });
+  child.on('close', (code) => settle(code));
 }

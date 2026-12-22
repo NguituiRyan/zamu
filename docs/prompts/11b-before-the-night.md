@@ -24,4 +24,6 @@ The same review found four more problems, and one point of 11a is still open. Fi
 
 Tests: test/night-end.test.ts, at least one test per point, each of which fails on today's code. For point 1 use a real child process that starts a detached grandchild which keeps the output pipe open and outlives the kill; the test ends that grandchild itself. For point 3: stop right after finishedAt is saved, start again, and find one report, one morning pull request and the same finishedAt.
 
+Also write the tests that 11a asked for and that are still missing in test/night-safety.test.ts: a whole shift with fakes in which the Scout is refused for the entire shift ends on time, with a report and without a ticket; with three batches where the second is refused once, the first is asked exactly once; a secret in the error text of a failed check reaches neither the ledger nor a gh argument; and a new file that a check creates is not in the commit (this one needs no push, so it runs inside the sandbox).
+
 Keep the other tests true to the new behaviour, also the stand-ins in rehearsal/ (their gh must answer repo view). Run the type check and the tests you touched. Do not run test/plug.test.ts. Do not commit.

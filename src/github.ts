@@ -121,6 +121,20 @@ export function createGitHub(options: GitHubOptions): GitHub {
     return createPullRequest(input);
   }
 
+  let defaultBranch: string | undefined;
+  // The default branch as GitHub names it; one answer is kept for the rest of the run.
+  async function defaultBranchName(): Promise<string> {
+    if (defaultBranch === undefined) {
+      const view = JSON.parse(await gh(['repo', 'view', repo, '--json', 'defaultBranchRef'])) as {
+        defaultBranchRef?: { name?: string } | null;
+      };
+      const name = view.defaultBranchRef?.name;
+      if (!name) throw new Error(`GitHub names no default branch for ${repo}`);
+      defaultBranch = name;
+    }
+    return defaultBranch;
+  }
+
   async function merge(number: number, sha: string): Promise<void> {
     const pr = await view(number);
     if (pr.state === 'MERGED') return;
@@ -130,6 +144,9 @@ export function createGitHub(options: GitHubOptions): GitHub {
       );
     }
     if (pr.state !== 'OPEN') throw new Error(`refusing to merge #${number}: it is ${pr.state}`);
+    if ((await defaultBranchName()) === nightBranch) {
+      throw new Error(`refusing to merge #${number}: ${nightBranch} is the default branch`);
+    }
     await gh([
       'pr',
       'merge',

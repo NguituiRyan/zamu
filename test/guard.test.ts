@@ -48,12 +48,18 @@ test('checkScope refuses more changed lines than maxChangedLines', () => {
 test('checkScope refuses a file matching handsOff', () => {
   const result = check([change('src/app.ts'), change('src/vendor/lib.ts')]);
   assert.equal(result.ok, false);
-  assert.deepEqual(result.reasons, ['src/vendor/lib.ts is hands-off']);
+  assert.deepEqual(result.reasons, [
+    'src/vendor/lib.ts is hands-off',
+    "src/vendor/lib.ts is outside the ticket's file src/app.ts",
+  ]);
 });
 
 test('checkScope refuses a deleted file', () => {
   const result = check([change('src/app.ts'), change('src/old.ts', { status: 'deleted' })]);
-  assert.deepEqual(result.reasons, ['src/old.ts is deleted']);
+  assert.deepEqual(result.reasons, [
+    'src/old.ts is deleted',
+    "src/old.ts is outside the ticket's file src/app.ts",
+  ]);
 });
 
 test('checkScope refuses package.json, lockfiles, tsconfig, eslint config, .github and .env files', () => {
@@ -70,26 +76,23 @@ test('checkScope refuses package.json, lockfiles, tsconfig, eslint config, .gith
     '.env.local',
   ];
   for (const path of paths) {
-    const result = check([change('src/app.ts'), change(path)]);
+    const result = check([change(path)], '', { file: path });
     assert.equal(result.ok, false, path);
     assert.deepEqual(result.reasons, [`${path} is config, a lockfile or a secret file`], path);
   }
 });
 
 test('checkScope does not treat ordinary source files as config', () => {
-  assert.equal(check([change('src/app.ts'), change('src/eslint-helper.ts')]).ok, true);
+  assert.equal(check([change('src/eslint-helper.ts')], '', { file: 'src/eslint-helper.ts' }).ok, true);
 });
 
 test('checkScope refuses a test file that removes more lines than it adds', () => {
-  const result = check([
-    change('src/app.ts'),
-    change('test/app.test.ts', { added: 1, removed: 5 }),
-  ]);
+  const result = check([change('test/app.test.ts', { added: 1, removed: 5 })], '', { file: 'test/app.test.ts' });
   assert.deepEqual(result.reasons, ['test/app.test.ts removes more test lines than it adds']);
 });
 
 test('checkScope allows a test file that adds more lines than it removes', () => {
-  const result = check([change('src/app.ts'), change('test/app.test.ts', { added: 5, removed: 1 })]);
+  const result = check([change('test/app.test.ts', { added: 5, removed: 1 })], '', { file: 'test/app.test.ts' });
   assert.equal(result.ok, true);
 });
 
@@ -108,7 +111,10 @@ test('checkScope ignores a suppression that is only removed', () => {
 
 test('checkScope refuses when the ticket file is not among the changes', () => {
   const result = check([change('src/other.ts')], '', { file: 'src/app.ts' });
-  assert.deepEqual(result.reasons, ["the ticket's file src/app.ts is not among the changes"]);
+  assert.deepEqual(result.reasons, [
+    "the ticket's file src/app.ts is not among the changes",
+    "src/other.ts is outside the ticket's file src/app.ts",
+  ]);
 });
 
 test('checkScope accepts Windows-style paths in changes and the ticket', () => {
@@ -122,5 +128,5 @@ test('checkScope reports every reason, not just the first', () => {
     '+// NOSONAR\n',
   );
   assert.equal(result.ok, false);
-  assert.equal(result.reasons.length, 5);
+  assert.equal(result.reasons.length, 7);
 });

@@ -71,6 +71,14 @@ function recordAttempt(ctx: TicketContext, cost: number): (ticket: Ticket) => vo
   };
 }
 
+// Saves the spend so far, so a crash loses at most the model call that was running.
+async function saveSpend(ctx: TicketContext): Promise<void> {
+  await ctx.store.update((draft) => {
+    draft.costUsd = ctx.spentUsd();
+    if (ctx.sessions) draft.sessionCosts = { ...ctx.sessions() };
+  });
+}
+
 async function startTicket(ctx: TicketContext, ticket: Ticket): Promise<Ticket> {
   if (ticket.status !== 'todo') return ticket;
   const now = ctx.clock().toISOString();
@@ -184,6 +192,7 @@ async function afterFailure(ctx: TicketContext, ticket: Ticket, error: unknown, 
 export async function workTicket(ctx: TicketContext, ticket: Ticket): Promise<'continue' | 'stopped'> {
   const started = await startTicket(ctx, ticket);
   const writes: Promise<void>[] = [];
+  let saved: Promise<void> = Promise.resolve();
   const before = ctx.spentUsd();
   let result: AttemptResult;
   try {
@@ -195,6 +204,8 @@ export async function workTicket(ctx: TicketContext, ticket: Ticket): Promise<'c
       deps: ctx.attemptDeps,
       onStep: (line, data) => {
         writes.push(ctx.log.write('crew', line, data));
+        saved = saved.then(() => saveSpend(ctx));
+        writes.push(saved);
       },
     });
   } catch (error) {
