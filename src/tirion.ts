@@ -9,9 +9,10 @@ import {
 } from '@future-agi/omega-core';
 import type { ZamuConfig } from './config.ts';
 import type { Ticket } from './ledger.ts';
+import { REFUSAL_PREFIX } from './refusal.ts';
 
 export type FundiConfig = ZamuConfig['tirion'];
-export type FundiStatus = 'done' | 'failed' | 'timeout';
+export type FundiStatus = 'done' | 'failed' | 'timeout' | 'refused';
 
 export interface FundiResult {
   status: FundiStatus;
@@ -83,6 +84,7 @@ export function buildTask(ticket: Ticket, feedback?: string, lessons: readonly s
   if (ticket.hint) parts.push(`Hint: ${ticket.hint}`);
   if (feedback) parts.push(`The last attempt was sent back: ${feedback}`);
   if (lessons.length > 0) parts.push('Lessons from earlier tickets:', ...lessons.map((lesson) => `- ${lesson}`));
+  parts.push('Line numbers may have moved a little since the analysis: go by the message.');
   parts.push(LIMITS);
   return parts.join('\n');
 }
@@ -134,6 +136,7 @@ function inheritedEnv(env: Readonly<Record<string, string | undefined>>): Record
 interface TirionResultFile {
   outcome?: { status?: unknown; reason?: unknown };
   final_text?: unknown;
+  error?: unknown;
   usage?: { session?: { estimated_usd_micros?: unknown } };
 }
 
@@ -141,6 +144,7 @@ interface Parsed {
   outcome: string;
   reason: string;
   summary: string;
+  error: string;
   costUsd: number;
 }
 
@@ -158,20 +162,28 @@ async function readResult(file: string): Promise<Parsed | undefined> {
     outcome: typeof fields.outcome?.status === 'string' ? fields.outcome.status : '',
     reason: typeof fields.outcome?.reason === 'string' ? fields.outcome.reason : '',
     summary: typeof fields.final_text === 'string' ? fields.final_text : '',
+    error: typeof fields.error === 'string' ? fields.error : '',
     costUsd: typeof micros === 'number' ? micros / 1e6 : 0,
   };
+}
+
+// The provider refused the request (for example the spending limit was reached), so no work was done.
+function isRefused(parsed: Parsed | undefined): boolean {
+  return parsed?.error.startsWith(REFUSAL_PREFIX) === true;
 }
 
 // Only a run that ran out of time is a timeout. A run Tirion ended early still counts as done:
 // the scope guard, the checks and SonarQube judge what it changed.
 function outcomeOf(record: SubagentSessionRecord, parsed: Parsed | undefined): FundiStatus {
   if (record.status === 'timed_out') return 'timeout';
+  if (isRefused(parsed)) return 'refused';
   if (parsed?.outcome === 'completed' || parsed?.outcome === 'incomplete') return 'done';
   return 'failed';
 }
 
 function summaryOf(parsed: Parsed | undefined): string {
   if (parsed === undefined) return 'Tirion wrote no result file.';
+  if (isRefused(parsed)) return parsed.error.slice(0, 300);
   if (parsed.outcome !== 'incomplete') return parsed.summary;
   return `Tirion stopped early (${parsed.reason || 'no reason given'}). ${parsed.summary}`;
 }

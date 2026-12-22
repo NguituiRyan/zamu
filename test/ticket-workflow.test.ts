@@ -153,6 +153,7 @@ function fakes(dir: string, options: FakeOptions): { deps: AttemptDeps; calls: {
       label: async (_number, name) => {
         labels.push(name);
       },
+      find: async () => undefined,
     },
     sonar: { waitForGate: async () => options.gate ?? OK_GATE },
     fundi: {

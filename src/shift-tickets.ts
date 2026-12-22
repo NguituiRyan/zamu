@@ -1,0 +1,181 @@
+import type { AttemptDeps, AttemptResult, runAttempt as RunAttempt } from './crew/ticket-workflow.ts';
+import type { GitHub } from './github.ts';
+import type { Lessons } from './lessons.ts';
+import type { LedgerStore, Ticket, TicketStatus } from './ledger.ts';
+import type { NightLog } from './night-log.ts';
+import { isRefusal } from './refusal.ts';
+import { endRefusal, waitForRefusal, type RefusalWait } from './shift-refusal.ts';
+import { join } from 'node:path';
+
+export const NETWORK_FAILURES_BEFORE_WAIT = 3;
+export const NETWORK_WAIT_MS = 5 * 60_000;
+
+const NETWORK_ERROR = /network|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|fetch failed|socket hang up|unreachable/i;
+
+export interface TicketContext {
+  store: LedgerStore;
+  dir: string;
+  log: NightLog;
+  stop: AbortSignal;
+  clock: () => Date;
+  sleep: (ms: number) => Promise<void>;
+  repo: string;
+  maxAttempts: number;
+  attemptDeps: AttemptDeps;
+  runAttempt: typeof RunAttempt;
+  lessons?: Lessons;
+  networkWaitMs: number;
+  // Total spend so far in this night, across restarts.
+  spentUsd: () => number;
+  // The session of the last model call this attempt made, returned once.
+  takeSession: () => string | undefined;
+  // Consecutive network failures; reset by any attempt that ends without one.
+  network: { failures: number };
+  // Waits out a model refusal; the ticket stays working and is tried again.
+  refusal: RefusalWait;
+}
+
+export function checkpointPath(dir: string, ticket: Ticket, attempt: number): string {
+  return join(dir, 'checkpoints', `${ticket.id}-${attempt}.json`);
+}
+
+function isNetworkError(reason: string): boolean {
+  return NETWORK_ERROR.test(reason);
+}
+
+async function editTicket(ctx: TicketContext, id: string, change: (ticket: Ticket) => void): Promise<Ticket> {
+  const ledger = await ctx.store.update((draft) => {
+    const found = draft.tickets.find((ticket) => ticket.id === id);
+    if (found) change(found);
+    draft.costUsd = ctx.spentUsd();
+  });
+  const ticket = ledger.tickets.find((item) => item.id === id);
+  if (ticket === undefined) throw new Error(`unknown ticket ${id}`);
+  return ticket;
+}
+
+// Books what this attempt cost and the session that made its model calls.
+function recordAttempt(ctx: TicketContext, cost: number): (ticket: Ticket) => void {
+  const session = ctx.takeSession();
+  return (ticket) => {
+    ticket.costUsd += cost;
+    if (session !== undefined && !ticket.tirionSessions.includes(session)) ticket.tirionSessions.push(session);
+  };
+}
+
+async function startTicket(ctx: TicketContext, ticket: Ticket): Promise<Ticket> {
+  if (ticket.status !== 'todo') return ticket;
+  const now = ctx.clock().toISOString();
+  return editTicket(ctx, ticket.id, (item) => {
+    item.status = 'working';
+    item.attempt = 1;
+    item.startedAt = now;
+  });
+}
+
+async function notifyPark(github: GitHub, ticket: Ticket, reason: string): Promise<void> {
+  const pr = await github.find(ticket.branch);
+  if (pr === undefined) return;
+  await github.label(pr.number, 'needs-you');
+  await github.comment(pr.number, `Parked: ${reason}`);
+}
+
+async function finish(
+  ctx: TicketContext,
+  ticket: Ticket,
+  status: Extract<TicketStatus, 'landed' | 'parked'>,
+  reason: string,
+  cost: number,
+  notify: boolean,
+): Promise<void> {
+  const now = ctx.clock().toISOString();
+  const book = recordAttempt(ctx, cost);
+  await editTicket(ctx, ticket.id, (item) => {
+    book(item);
+    item.status = status;
+    item.outcome = reason;
+    item.finishedAt = now;
+  });
+  if (notify) await notifyPark(ctx.attemptDeps.github, ticket, reason);
+  await ctx.lessons?.remember({ rule: ticket.rule, outcome: status, note: reason, repo: ctx.repo });
+  await ctx.log.write('crew', `${ticket.id} ${status}: ${reason}`);
+}
+
+async function sendBack(ctx: TicketContext, ticket: Ticket, reason: string, cost: number): Promise<void> {
+  const book = recordAttempt(ctx, cost);
+  const next = await editTicket(ctx, ticket.id, (item) => {
+    book(item);
+    item.attempt += 1;
+    item.outcome = reason;
+  });
+  await ctx.log.write('crew', `${ticket.id} sent back, attempt ${next.attempt} starts: ${reason}`);
+}
+
+async function afterResult(ctx: TicketContext, ticket: Ticket, result: AttemptResult, cost: number): Promise<void> {
+  if (result.outcome === 'landed') return finish(ctx, ticket, 'landed', result.reason, cost, false);
+  if (result.outcome === 'parked') return finish(ctx, ticket, 'parked', result.reason, cost, false);
+  if (ticket.attempt < ctx.maxAttempts) return sendBack(ctx, ticket, result.reason, cost);
+  return finish(
+    ctx,
+    ticket,
+    'parked',
+    `after ${ticket.attempt} attempts: ${result.reason}`,
+    cost,
+    true,
+  );
+}
+
+async function afterFailure(ctx: TicketContext, ticket: Ticket, error: unknown, cost: number): Promise<void> {
+  const reason = error instanceof Error ? error.message : String(error);
+  if (isRefusal(reason)) {
+    // A refusal is not a failed attempt: the ticket stays working and no attempt is used up.
+    const book = recordAttempt(ctx, cost);
+    await editTicket(ctx, ticket.id, book);
+    await waitForRefusal(ctx.refusal, reason);
+    return;
+  }
+  if (!isNetworkError(reason)) {
+    ctx.network.failures = 0;
+    await endRefusal(ctx.refusal);
+    return finish(ctx, ticket, 'parked', reason, cost, true);
+  }
+  ctx.network.failures += 1;
+  const book = recordAttempt(ctx, cost);
+  await editTicket(ctx, ticket.id, book);
+  await ctx.log.write('crew', `${ticket.id} lost the network (${ctx.network.failures} in a row): ${reason}`);
+  if (ctx.network.failures < NETWORK_FAILURES_BEFORE_WAIT) return;
+  ctx.network.failures = 0;
+  await ctx.log.write('system', `waiting ${NETWORK_WAIT_MS / 60_000} minutes before trying ${ticket.id} again`);
+  await ctx.sleep(ctx.networkWaitMs);
+}
+
+// Runs one attempt of a ticket and books the result. The ticket stays working when the network fails,
+// so the next pass resumes it from its checkpoint.
+export async function workTicket(ctx: TicketContext, ticket: Ticket): Promise<'continue' | 'stopped'> {
+  const started = await startTicket(ctx, ticket);
+  const writes: Promise<void>[] = [];
+  const before = ctx.spentUsd();
+  let result: AttemptResult;
+  try {
+    result = await ctx.runAttempt({
+      ticket: started,
+      attempt: started.attempt,
+      feedback: started.attempt > 1 ? started.outcome : undefined,
+      checkpointFile: checkpointPath(ctx.dir, started, started.attempt),
+      deps: ctx.attemptDeps,
+      onStep: (line) => {
+        writes.push(ctx.log.write('crew', line));
+      },
+    });
+  } catch (error) {
+    await Promise.all(writes);
+    if (ctx.stop.aborted) return 'stopped';
+    await afterFailure(ctx, started, error, ctx.spentUsd() - before);
+    return 'continue';
+  }
+  await Promise.all(writes);
+  ctx.network.failures = 0;
+  await endRefusal(ctx.refusal);
+  await afterResult(ctx, started, result, ctx.spentUsd() - before);
+  return 'continue';
+}

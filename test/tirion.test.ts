@@ -110,6 +110,7 @@ test('buildTask names the file, each issue with its line, message and rule, the 
   assert.match(task, /Hint: remove the store/);
   assert.match(task, /The last attempt was sent back: tests were deleted/);
   assert.match(task, /- keep diffs small/);
+  assert.match(task, /Line numbers may have moved a little since the analysis: go by the message\./);
   assert.match(task, /NOSONAR/);
   assert.match(task, /Do not commit/);
   assert.match(task, /Do not run the project's checks, tests or installs/);

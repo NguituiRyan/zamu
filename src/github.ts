@@ -26,6 +26,8 @@ export interface GitHub {
   merge(number: number, sha: string): Promise<void>;
   comment(number: number, body: string): Promise<void>;
   label(number: number, name: string): Promise<void>;
+  /** The pull request for a branch that is open or merged, if there is one. */
+  find(branch: string): Promise<PullRequest | undefined>;
 }
 
 interface RawPullRequest {
@@ -150,5 +152,26 @@ export function createGitHub(options: GitHubOptions): GitHub {
     await gh(['pr', 'edit', String(number), '--repo', repo, '--add-label', name]);
   }
 
-  return { ensurePullRequest, merge, comment, label };
+  async function find(branch: string): Promise<PullRequest | undefined> {
+    const listed = JSON.parse(
+      await gh([
+        'pr',
+        'list',
+        '--repo',
+        repo,
+        '--head',
+        branch,
+        '--state',
+        'all',
+        '--limit',
+        '100',
+        '--json',
+        'number,url,state',
+      ]),
+    ) as RawPullRequest[];
+    const existing = listed.find((pr) => REUSABLE.includes(pr.state));
+    return existing ? { number: existing.number, url: existing.url, state: existing.state } : undefined;
+  }
+
+  return { ensurePullRequest, find, merge, comment, label };
 }

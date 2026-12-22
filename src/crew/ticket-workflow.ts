@@ -179,6 +179,8 @@ function fixTool(ticket: Ticket, attempt: number, feedback: string | undefined, 
     inputSchema: {},
     execute: async () => {
       const result = await deps.fundi.fix({ ticket, attempt, feedback });
+      // A refused model call throws, so the attempt keeps its checkpoint and uses no attempt up.
+      if (result.status === 'refused') throw new Error(result.summary);
       const ok = result.status === 'done';
       return { ok, reason: ok ? '' : result.summary, status: result.status, session: result.session, costUsd: result.costUsd };
     },

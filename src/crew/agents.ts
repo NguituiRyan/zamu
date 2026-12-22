@@ -93,6 +93,9 @@ export interface Crew {
   inspect(evidence: Record<string, unknown>): Promise<InspectAnswer>;
   clerk(facts: Record<string, unknown>): Promise<ClerkAnswer>;
   spendUsd(): number;
+  // The runtime and inspector that a ticket attempt runs on, so its model calls count in the same spend.
+  runtime: OmegaApp['runtime'];
+  inspector: ReturnType<typeof agent>;
 }
 
 export interface CrewOptions {
@@ -206,5 +209,7 @@ export function createCrew(options: CrewOptions): Crew {
     inspect: (evidence) => ask<InspectAnswer>(app, 'inspector', evidence),
     clerk: (facts) => ask<ClerkAnswer>(app, 'clerk', facts),
     spendUsd: () => spend.usd(),
+    runtime: app.runtime,
+    inspector,
   };
 }

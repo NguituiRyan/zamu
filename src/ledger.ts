@@ -35,12 +35,17 @@ export interface Ledger {
   tickets: Ticket[];
   baseline?: { issues: number; debtMinutes: number };
   latest?: { issues: number; debtMinutes: number };
+  // Issue keys already planned or shown to the scout, so a patrol plans only what is new.
+  seenKeys?: string[];
+  // Minutes spent waiting for the model to answer again, and the last refusal's reason.
+  refusals?: { minutes: number; reason: string };
 }
 
 export interface LedgerStore {
   update(change: (draft: Ledger) => void): Promise<Ledger>;
   nextTicket(): Ticket | undefined;
   ticket(id: string): Ticket | undefined;
+  ledger(): Ledger;
 }
 
 function ledgerPath(dir: string): string {
@@ -75,6 +80,9 @@ function storeFor(dir: string, initial: Ledger): LedgerStore {
     },
     ticket(id) {
       return current.tickets.find((ticket) => ticket.id === id);
+    },
+    ledger() {
+      return current;
     },
   };
 }

@@ -1,9 +1,13 @@
 import { matchesGlob } from 'node:path';
 import type { ZamuConfig } from '../config.ts';
 import type { Ticket } from '../ledger.ts';
+import { isRefusal } from '../refusal.ts';
 import type { SonarIssue } from '../sonar.ts';
 
 export const MAX_GROUP_ISSUES = 6;
+
+// The scout reads the groups in batches of this many, so one answer is never cut off.
+export const SCOUT_BATCH = 25;
 
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
@@ -33,13 +37,19 @@ export interface PlanOptions {
   nightId: string;
   issues: readonly SonarIssue[];
   config: ZamuConfig;
-  // Asks the scout to pick groups. The answer is checked here, so any shape is accepted.
+  // Asks the scout to pick a batch of groups. The answer is checked here, so any shape is accepted.
   ask: (groups: readonly IssueGroup[]) => Promise<unknown>;
+  // Called once for each batch whose answer was unusable or whose call failed; that batch goes by debt.
+  onFallback?: (reason: string) => void;
+  // The number of the first ticket. A patrol continues the night's numbering.
+  startAt?: number;
 }
 
 interface Choice {
   group: IssueGroup;
   hint: string | undefined;
+  // Undefined for a group the scout did not pick.
+  risk?: 'low' | 'medium';
 }
 
 function compare(a: string, b: string): number {
@@ -102,8 +112,9 @@ function toChoice(pick: unknown, groups: readonly IssueGroup[]): Choice | undefi
   const group = groups.find((candidate) => candidate.n === pick.n);
   if (!group) return undefined;
   // High-risk groups are left for a person, so only low and medium are kept.
-  if (pick.risk !== 'low' && pick.risk !== 'medium') return undefined;
-  return { group, hint: typeof pick.hint === 'string' ? pick.hint : undefined };
+  const risk = pick.risk;
+  if (risk !== 'low' && risk !== 'medium') return undefined;
+  return { group, hint: typeof pick.hint === 'string' ? pick.hint : undefined, risk };
 }
 
 // Returns the scout's choices in its order, or undefined when the answer is unusable: not an
@@ -129,20 +140,25 @@ function byDebt(groups: readonly IssueGroup[]): Choice[] {
     .map((group) => ({ group, hint: undefined }));
 }
 
-async function askScout(
-  ask: PlanOptions['ask'],
-  groups: readonly IssueGroup[],
-): Promise<unknown> {
+interface ScoutReply {
+  answer: unknown;
+  error?: string;
+}
+
+async function askScout(ask: PlanOptions['ask'], groups: readonly IssueGroup[]): Promise<ScoutReply> {
   try {
-    return await ask(groups);
-  } catch {
-    // A failed model call is treated like an unusable answer, so the plan still gets built.
-    return undefined;
+    return { answer: await ask(groups) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    // A refused model call is not a bad answer: it is thrown so the shift waits and asks again.
+    if (isRefusal(message)) throw error;
+    // Any other failed call is reported as a fallback, so the plan still gets built.
+    return { answer: undefined, error: message };
   }
 }
 
-function ticketFor(nightId: string, index: number, choice: Choice): Ticket {
-  const id = `T-${String(index + 1).padStart(3, '0')}`;
+function ticketFor(nightId: string, number: number, choice: Choice): Ticket {
+  const id = `T-${String(number).padStart(3, '0')}`;
   const { group } = choice;
   return {
     id,
@@ -163,12 +179,83 @@ function ticketFor(nightId: string, index: number, choice: Choice): Ticket {
   };
 }
 
-// Builds the night's tickets. The scout's order is kept; when its answer is unusable, the
-// groups go by debt, largest first, with no hint.
+function batches(groups: readonly IssueGroup[]): IssueGroup[][] {
+  const out: IssueGroup[][] = [];
+  for (let start = 0; start < groups.length; start += SCOUT_BATCH) {
+    out.push(groups.slice(start, start + SCOUT_BATCH));
+  }
+  return out;
+}
+
+// Asks the scout about one batch. Returns undefined when the batch needs the fallback, and says why.
+async function scoutBatch(
+  options: PlanOptions,
+  batch: readonly IssueGroup[],
+  number: number,
+): Promise<Choice[] | undefined> {
+  const reply = await askScout(options.ask, batch);
+  if (reply.error !== undefined) {
+    options.onFallback?.(`batch ${number}: the scout call failed (${reply.error})`);
+    return undefined;
+  }
+  const picks = readPicks(reply.answer, batch);
+  if (picks === undefined) options.onFallback?.(`batch ${number}: the scout answer was unusable`);
+  return picks;
+}
+
+// Low risk picks come first, then medium, each in batch order. Groups the scout did not pick come last.
+function inOrder(picks: readonly Choice[], fallback: readonly Choice[]): Choice[] {
+  return [
+    ...picks.filter((choice) => choice.risk === 'low'),
+    ...picks.filter((choice) => choice.risk === 'medium'),
+    ...fallback,
+  ];
+}
+
+function isFirstOfFile(list: readonly Choice[], index: number): boolean {
+  const file = list[index]?.group.file;
+  return list.findIndex((choice) => choice.group.file === file) === index;
+}
+
+// Takes the first ticket of another file, with the same risk, that can stand between two tickets of one file.
+function takeBetween(rest: Choice[], item: Choice): Choice | undefined {
+  const index = rest.findIndex(
+    (choice, at) =>
+      choice.risk === item.risk && choice.group.file !== item.group.file && isFirstOfFile(rest, at),
+  );
+  return index < 0 ? undefined : rest.splice(index, 1)[0];
+}
+
+// Keeps each file's tickets in their order, but does not put two of one file side by side when a
+// ticket of another file and the same risk can go between them.
+function spreadFiles(list: readonly Choice[]): Choice[] {
+  const rest = [...list];
+  const out: Choice[] = [];
+  for (let item = rest.shift(); item !== undefined; item = rest.shift()) {
+    const last = out.at(-1);
+    if (last?.group.file === item.group.file) {
+      const between = takeBetween(rest, item);
+      if (between !== undefined) out.push(between);
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+// Builds the night's tickets. The scout reads the groups in batches; a batch with no usable answer
+// goes by debt, largest first, after the scout's picks.
 export async function planNight(options: PlanOptions): Promise<Ticket[]> {
   const groups = groupIssues(options.issues, options.config);
   if (groups.length === 0) return [];
-  const answer = await askScout(options.ask, groups);
-  const choices = readPicks(answer, groups) ?? byDebt(groups);
-  return choices.map((choice, index) => ticketFor(options.nightId, index, choice));
+  const picks: Choice[] = [];
+  const fallback: Choice[] = [];
+  for (const [index, batch] of batches(groups).entries()) {
+    const chosen = await scoutBatch(options, batch, index + 1);
+    if (chosen === undefined) fallback.push(...byDebt(batch));
+    else picks.push(...chosen);
+  }
+  const first = options.startAt ?? 1;
+  return spreadFiles(inOrder(picks, fallback)).map((choice, index) =>
+    ticketFor(options.nightId, first + index, choice),
+  );
 }
