@@ -1,4 +1,4 @@
-Read docs/BRIEF.md and the modules in src/. Now add the morning report.
+Read AGENTS.md, docs/BRIEF.md and the modules in src/. Now add the morning report, with test/report.test.ts, and use it in src/wire.ts in place of the stand-in writer.
 
 In Kenya a night guard (askari) writes everything that happened on the shift in an "Occurrence Book", the OB: numbered entries, each with a time and one plain sentence. Zamu's morning report is an Occurrence Book.
 

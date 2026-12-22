@@ -9,3 +9,4 @@ Read `docs/BRIEF.md` first: it is the plan, and its rules win over convenience.
 - Omega's type declarations are in `node_modules/@future-agi/*/dist`. Read them before using an API; do not guess.
 - Tests make no network calls and use no keys. Temporary folders come from `mkdtemp` and are removed afterwards.
 - Do not commit.
+- Your own shell runs in a sandbox. On Windows it refuses `taskkill`, so killing a process tree must fall back to `child.kill()` when `taskkill` exits with anything but 0. If a test hangs, stop it after a minute and look for the cause instead of waiting. Use `node --test --test-timeout=30000 <file>`.
