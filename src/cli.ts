@@ -6,14 +6,16 @@ import { loadConfig, type Env, type ZamuConfig } from './config.ts';
 import { formatCheck, REQUIRED_SECRETS, runDoctor } from './doctor.ts';
 import type { Exec } from './exec.ts';
 import { run as runProcess } from './exec.ts';
-import type { Ledger } from './ledger.ts';
+import { openLedger, type Ledger } from './ledger.ts';
+import { createCrew } from './crew/agents.ts';
+import { newestNight, reportNight, targetOf } from './report.ts';
 import { nightIdFor, openNight } from './shift-night.ts';
 import { ShiftLockedError } from './shift-lock.ts';
 import { runShift, type RunShiftOptions, type ShiftResult } from './shift.ts';
 import { wireShift, type Clock, type Sleep, type Wired, type WireInput } from './wire.ts';
 
 const DEFAULT_CONFIG = 'zamu.config.json';
-const USAGE = 'usage: zamu <start [--hours N] | status | doctor> [--config path]';
+const USAGE = 'usage: zamu <start [--hours N] | status | doctor | report [night-id]> [--config path]';
 
 export interface CliIo {
   cwd: string;
@@ -110,6 +112,31 @@ async function status(io: CliIo): Promise<number> {
   return 0;
 }
 
+// Writes morning-report.md and morning-report.html for a night: the named one, or the newest.
+async function report(nightId: string | undefined, flags: Flags, io: CliIo): Promise<number> {
+  const prepared = await prepareConfig(flags, io);
+  if ('error' in prepared) {
+    io.err(prepared.error);
+    return 1;
+  }
+  const runsDir = resolve(io.cwd, 'runs');
+  const id = nightId ?? (await newestNight(runsDir));
+  if (id === undefined) {
+    io.err('no night to report');
+    return 1;
+  }
+  const dir = resolve(runsDir, id);
+  const store = await openLedger(dir);
+  if (store === undefined) {
+    io.err(`no night named ${id}`);
+    return 1;
+  }
+  const crew = createCrew({ config: prepared.config });
+  await reportNight(dir, store.ledger(), targetOf(prepared.config), (facts) => crew.clerk(facts));
+  io.out(`wrote ${resolve(dir, 'morning-report.html')}`);
+  return 0;
+}
+
 async function doctor(flags: Flags, io: CliIo): Promise<number> {
   const checks = await runDoctor({
     cwd: io.cwd,
@@ -126,6 +153,7 @@ async function doctor(flags: Flags, io: CliIo): Promise<number> {
 export async function main(argv: string[], io: CliIo): Promise<number> {
   let flags: Flags;
   let command: string | undefined;
+  let nightId: string | undefined;
   try {
     const parsed = parseArgs({
       args: argv,
@@ -134,6 +162,7 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
     });
     flags = { hours: parsed.values.hours, config: parsed.values.config };
     command = parsed.positionals[0];
+    nightId = parsed.positionals[1];
   } catch (error) {
     io.err(messageOf(error));
     io.err(USAGE);
@@ -146,6 +175,8 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       return status(io);
     case 'doctor':
       return doctor(flags, io);
+    case 'report':
+      return report(nightId, flags, io);
     default:
       io.err(USAGE);
       return 1;

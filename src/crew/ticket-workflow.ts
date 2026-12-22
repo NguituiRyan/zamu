@@ -51,13 +51,16 @@ export interface AttemptDeps {
   diffChars: number;
 }
 
+// What a step event records, so the report can count finished steps per ticket and attempt.
+export type StepData = { ticket: string; attempt: number; step: string; status: 'finished' | 'failed' };
+
 export interface AttemptOptions {
   ticket: Ticket;
   attempt: number;
   feedback?: string;
   checkpointFile: string;
   deps: AttemptDeps;
-  onStep?: (line: string) => void;
+  onStep?: (line: string, data?: StepData) => void;
 }
 
 interface SavedAttempt {
@@ -434,7 +437,8 @@ export async function runAttempt(options: AttemptOptions): Promise<AttemptResult
         await writeFileAtomic(checkpointFile, `${JSON.stringify(record, null, 2)}\n`);
       }
       if (event.nodeId && (event.kind === 'workflow.step.finished' || event.kind === 'workflow.step.failed')) {
-        onStep?.(`${ticket.id} | ${event.nodeId} ${event.kind === 'workflow.step.failed' ? 'failed' : 'finished'}`);
+        const status = event.kind === 'workflow.step.failed' ? 'failed' : 'finished';
+        onStep?.(`${ticket.id} | ${event.nodeId} ${status}`, { ticket: ticket.id, attempt, step: event.nodeId, status });
       }
     },
   });

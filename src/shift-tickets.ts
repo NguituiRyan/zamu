@@ -163,8 +163,8 @@ export async function workTicket(ctx: TicketContext, ticket: Ticket): Promise<'c
       feedback: started.attempt > 1 ? started.outcome : undefined,
       checkpointFile: checkpointPath(ctx.dir, started, started.attempt),
       deps: ctx.attemptDeps,
-      onStep: (line) => {
-        writes.push(ctx.log.write('crew', line));
+      onStep: (line, data) => {
+        writes.push(ctx.log.write('crew', line, data));
       },
     });
   } catch (error) {

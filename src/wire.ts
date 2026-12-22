@@ -2,11 +2,10 @@ import { join, resolve } from 'node:path';
 import type { Env, ZamuConfig } from './config.ts';
 import { createCrew } from './crew/agents.ts';
 import type { AttemptDeps } from './crew/ticket-workflow.ts';
-import { writeFileAtomic } from './files.ts';
 import { createGitHub } from './github.ts';
 import { run as runProcess, type Exec, type ExecResult } from './exec.ts';
 import { DEFAULT_LESSONS_PATH, createLessons } from './lessons.ts';
-import type { Ledger, Ticket } from './ledger.ts';
+import { reportNight, targetOf } from './report.ts';
 import { createFundi } from './tirion.ts';
 import { processAlive } from './shift-lock.ts';
 import type { ShiftDeps } from './shift.ts';
@@ -105,23 +104,6 @@ function sleepFor(ms: number): Promise<void> {
   return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 }
 
-// Writes the ledger totals. The clerk's opening lines are added when the report module exists.
-export async function writeMorningReport(dir: string, ledger: Ledger): Promise<void> {
-  const count = (status: Ticket['status']): number => ledger.tickets.filter((ticket) => ticket.status === status).length;
-  const lines = [
-    `# Morning report: ${ledger.nightId}`,
-    '',
-    `- Started ${ledger.startedAt}, ends ${ledger.endsAt}${ledger.finishedAt ? `, finished ${ledger.finishedAt}` : ''}`,
-    `- Tickets: ${ledger.tickets.length} planned, ${count('landed')} landed, ${count('parked')} parked, ${count('todo')} waiting`,
-    `- Spend: $${ledger.costUsd.toFixed(2)}`,
-    `- Restarts: ${ledger.restarts.length}`,
-  ];
-  if (ledger.baseline && ledger.latest) {
-    lines.push(`- Open issues: ${ledger.baseline.issues} at the start, ${ledger.latest.issues} now`);
-  }
-  await writeFileAtomic(join(dir, 'morning-report.md'), `${lines.join('\n')}\n`);
-}
-
 // Builds every real module the shift needs, with the timeouts and paths the program uses. One crew
 // and one Sonar client are shared, so every model call and SonarQube request is counted once.
 export function wireShift(input: WireInput): Wired {
@@ -176,7 +158,9 @@ export function wireShift(input: WireInput): Wired {
     crew,
     sonar,
     attempt,
-    report: writeMorningReport,
+    report: async (dir, ledger) => {
+      await reportNight(dir, ledger, targetOf(config), (facts) => crew.clerk(facts));
+    },
     lessons: createLessons(resolve(cwd, DEFAULT_LESSONS_PATH)),
     stop: input.stop,
     echo: input.out,
