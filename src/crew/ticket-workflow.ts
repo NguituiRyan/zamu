@@ -348,6 +348,10 @@ function landTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
       if (fix?.found) return { outcome: 'parked', reason: fix.reason ?? '' };
       const check = readStep(input.check);
       const submit = readStep(input.submit);
+      // The gate passed, so the inspector ran. No answer means its call failed: the run fails with that error, so it can wait.
+      if (typeof input.inspect !== 'string' && readStep(input.gate)?.ok === true) {
+        throw new Error('the inspector gave no answer');
+      }
       const verdict = readVerdict(typeof input.inspect === 'string' ? input.inspect : null);
       if (verdict !== null) say('inspect', `${verdict.verdict}: ${verdict.reason}`);
       const decision = decide({

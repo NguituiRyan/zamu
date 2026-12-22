@@ -245,7 +245,7 @@ function buildBook(ledger: Ledger, events: readonly ShiftEvent[]): BookLine[] {
 // A tests ticket names the lines it tested instead of a rule.
 function ruleOf(ticket: Ticket): string {
   if (ticket.kind !== 'tests') return ticketName(ticket);
-  return `+${ticket.untested?.covered ?? 0} lines tested in ${ticket.file}`;
+  return `+${ticket.untested?.covered ?? 0} lines tested`;
 }
 
 function landedRow(ticket: Ticket): LandedRow {

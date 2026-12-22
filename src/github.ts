@@ -177,7 +177,7 @@ export function createGitHub(options: GitHubOptions): GitHub {
 
   // The morning pull request is reused while open. Zamu never merges it: a person does, so merge refuses it.
   async function morning({ title, body }: { title: string; body: string }): Promise<PullRequest | undefined> {
-    const view = JSON.parse(await gh(['repo', 'view', '--repo', repo, '--json', 'defaultBranchRef'])) as {
+    const view = JSON.parse(await gh(['repo', 'view', repo, '--json', 'defaultBranchRef'])) as {
       defaultBranchRef: { name: string };
     };
     const base = view.defaultBranchRef.name;

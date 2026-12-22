@@ -1,7 +1,7 @@
 import { matchesGlob } from 'node:path';
 import type { ZamuConfig } from '../config.ts';
 import type { Ticket } from '../ledger.ts';
-import { isRefusal } from '../refusal.ts';
+import { isModelWait, isRefusal } from '../refusal.ts';
 import { trimEdgeDashes } from '../text.ts';
 import type { SonarIssue } from '../sonar.ts';
 
@@ -149,7 +149,7 @@ async function askScout(ask: PlanOptions['ask'], groups: readonly IssueGroup[]):
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     // A refused model call is not a bad answer: it is thrown so the shift waits and asks again.
-    if (isRefusal(message)) throw error;
+    if (isRefusal(message) || isModelWait(error)) throw error;
     // Any other failed call is reported as a fallback, so the plan still gets built.
     return { answer: undefined, error: message };
   }

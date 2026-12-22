@@ -9,6 +9,10 @@ function fakeExec(answer: Answer = () => undefined): { exec: Exec; calls: string
   const calls: string[][] = [];
   const exec: Exec = async (command) => {
     calls.push(command);
+    // The real gh refuses --repo on repo view: there the repository is a plain argument.
+    if (command[1] === 'repo' && command[2] === 'view' && command.includes('--repo')) {
+      return { code: 1, stdout: '', stderr: 'unknown flag: --repo', timedOut: false };
+    }
     const reply = answer(command.slice(1)) ?? {};
     return { code: 0, stdout: '', stderr: '', timedOut: false, ...reply };
   };
@@ -134,6 +138,19 @@ test('label does not create a label that already exists', async () => {
   await gh.label(9, 'zamu');
   assert.equal(callsOf(calls, ['label', 'create']).length, 0);
   assert.equal(callsOf(calls, ['pr', 'edit']).length, 1);
+});
+
+test('morning reads the default branch with gh repo view and the repository as an argument', async () => {
+  const { gh, calls } = github((args) => {
+    if (args[0] === 'repo') return { stdout: JSON.stringify({ defaultBranchRef: { name: 'main' } }) };
+    if (args[0] === 'api') return { stdout: '2\n' };
+    if (args[0] === 'pr' && args[1] === 'list') return { stdout: '[]' };
+    if (args[0] === 'pr' && args[1] === 'create') return { stdout: `${PR_URL}\n` };
+    return undefined;
+  });
+  const pr = await gh.morning({ title: 't', body: 'b' });
+  assert.equal(pr?.number, 9);
+  assert.deepEqual(calls[0]?.slice(1, 5), ['repo', 'view', REPO, '--json']);
 });
 
 test('a failing gh command throws with its error text', async () => {

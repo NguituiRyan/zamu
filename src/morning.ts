@@ -13,7 +13,7 @@ export function morningTitle(ledger: Ledger): string {
 // A landed tests ticket names the lines it tested; any other names its rule.
 function landedWhat(ticket: Ledger['tickets'][number]): string {
   if (ticket.kind !== 'tests') return ticket.ruleName ?? ticket.rule;
-  return `+${ticket.untested?.covered ?? 0} lines tested in ${ticket.file}`;
+  return `+${ticket.untested?.covered ?? 0} lines tested`;
 }
 
 function landedLine(ticket: Ledger['tickets'][number]): string {

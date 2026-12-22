@@ -94,7 +94,7 @@ test('a landed tests ticket names its lines and the figures count them', () => {
   assert.equal(facts.coverageBeforePct, 40);
   assert.equal(facts.coverageAfterPct, 55);
   const tested = facts.landed.find((row) => row.id === 'T-101');
-  assert.equal(tested?.rule, `+9 lines tested in ${TESTS_FILE}`);
+  assert.equal(tested?.rule, '+9 lines tested');
 });
 
 test('a FOUND park is listed first under Needs you, with its text', () => {
@@ -107,7 +107,7 @@ test('a FOUND park is listed first under Needs you, with its text', () => {
 test('the text report shows the tested lines, the FOUND park first and the coverage figures', () => {
   const facts = factsOf(fixtureLedger(), fixtureEvents());
   const text = renderMarkdown(facts, plainOpening(facts));
-  assert.match(text, /\+9 lines tested in src\/x\.ts/);
+  assert.match(text, /\| \+9 lines tested \|/);
   assert.match(text, /Lines newly tested/);
   assert.match(text, /40%, 55%/);
   const needs = text.indexOf('## Needs you');
