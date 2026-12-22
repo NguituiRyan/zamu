@@ -1,5 +1,15 @@
 import { readFile } from 'node:fs/promises';
 
+export interface TestsConfig {
+  dir: string;
+  include: string[];
+  exclude: string[];
+  minUncovered: number;
+  maxLines: number;
+  coverage: string[];
+  example?: string;
+}
+
 export interface ZamuConfig {
   target: {
     repo: string;
@@ -7,6 +17,7 @@ export interface ZamuConfig {
     workspace: string;
     install: string[];
     checks: string[][];
+    tests?: TestsConfig;
   };
   sonar: { host: string; organization: string; projectKey: string };
   shift: { hours: number; maxUsd: number; patrolMinutes: number; maxAttempts: number };
@@ -21,7 +32,8 @@ type Problems = string[];
 type Fields = Record<string, unknown>;
 
 const TOP_LEVEL = ['target', 'sonar', 'shift', 'limits', 'tirion', 'agents'] as const;
-const TARGET_KEYS = ['repo', 'nightBranch', 'workspace', 'install', 'checks'] as const;
+const TARGET_KEYS = ['repo', 'nightBranch', 'workspace', 'install', 'checks', 'tests'] as const;
+const TESTS_KEYS = ['dir', 'include', 'exclude', 'minUncovered', 'maxLines', 'coverage', 'example'] as const;
 const SONAR_KEYS = ['host', 'organization', 'projectKey'] as const;
 const SHIFT_KEYS = ['hours', 'maxUsd', 'patrolMinutes', 'maxAttempts'] as const;
 const LIMIT_KEYS = ['maxFiles', 'maxChangedLines', 'handsOff'] as const;
@@ -110,16 +122,38 @@ function commands(where: string, fields: Fields, key: string, problems: Problems
   return value as string[][];
 }
 
+function readTests(fields: Fields, problems: Problems): TestsConfig | undefined {
+  const value = fields.tests;
+  if (value === undefined) return undefined;
+  if (!isFields(value)) {
+    problems.push('target.tests must be an object');
+    return undefined;
+  }
+  checkKeys('target.tests', value, TESTS_KEYS, problems);
+  const example = value.example === undefined ? undefined : text('target.tests', value, 'example', problems);
+  return {
+    dir: text('target.tests', value, 'dir', problems),
+    include: list('target.tests', value, 'include', problems),
+    exclude: list('target.tests', value, 'exclude', problems),
+    minUncovered: number('target.tests', value, 'minUncovered', problems, 8, true),
+    maxLines: number('target.tests', value, 'maxLines', problems, 250, true),
+    coverage: list('target.tests', value, 'coverage', problems),
+    ...(example === undefined ? {} : { example }),
+  };
+}
+
 function readTarget(raw: Fields, problems: Problems): ZamuConfig['target'] {
   const fields = section(raw, 'target', TARGET_KEYS, problems);
   const repo = text('target', fields, 'repo', problems);
   if (repo !== '' && !REPO_PATTERN.test(repo)) problems.push('target.repo must look like "owner/name"');
+  const tests = readTests(fields, problems);
   return {
     repo,
     nightBranch: text('target', fields, 'nightBranch', problems, 'night-shift'),
     workspace: text('target', fields, 'workspace', problems, '.zamu/workspace'),
     install: list('target', fields, 'install', problems),
     checks: commands('target', fields, 'checks', problems),
+    ...(tests === undefined ? {} : { tests }),
   };
 }
 

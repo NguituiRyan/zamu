@@ -17,8 +17,10 @@ export interface ScopeLimits {
 export interface ScopeInput {
   changes: ChangedFile[];
   diff: string;
-  ticket: Pick<Ticket, 'file'>;
+  ticket: Pick<Ticket, 'file' | 'kind' | 'testFile'>;
   limits: ScopeLimits;
+  // For a tests ticket: the most changed lines allowed, from target.tests.maxLines.
+  testMaxLines?: number;
 }
 
 export interface ScopeCheck {
@@ -83,9 +85,39 @@ function suppressionReasons(diff: string): string[] {
   );
 }
 
-export function checkScope({ changes, diff, ticket, limits }: ScopeInput): ScopeCheck {
+const SKIPPED_TESTS = /\.(?:only|skip|todo)\b|toMatchSnapshot/;
+
+function addedLines(diff: string): string[] {
+  return diff.split('\n').filter((line) => line.startsWith('+') && !line.startsWith('+++'));
+}
+
+// A tests ticket may write only its test file, within maxLines, and no test that is skipped or a snapshot.
+function testReasons(changes: ChangedFile[], diff: string, testFile: string, maxLines: number): string[] {
+  const reasons: string[] = [];
+  const others = changes.map((change) => normalise(change.path)).filter((path) => path !== testFile);
+  for (const path of others) reasons.push(`${path} is outside the tests ticket's test file ${testFile}`);
+  if (!changes.some((change) => normalise(change.path) === testFile)) {
+    reasons.push(`the ticket's test file ${testFile} is not among the changes`);
+  }
+  const lines = changes.reduce((sum, change) => sum + change.added + change.removed, 0);
+  if (lines > maxLines) reasons.push(`${lines} lines changed, more than the limit of ${maxLines}`);
+  if (addedLines(diff).some((line) => SKIPPED_TESTS.test(line))) {
+    reasons.push('the test adds .only, .skip, .todo or toMatchSnapshot');
+  }
+  return reasons;
+}
+
+export function checkScope({ changes, diff, ticket, limits, testMaxLines }: ScopeInput): ScopeCheck {
   if (changes.length === 0) return { ok: false, reasons: ['no change was made'] };
   const ticketFile = normalise(ticket.file);
+  if (ticket.kind === 'tests') {
+    const reasons = [
+      ...changes.flatMap((change) => fileReasons(change, limits)),
+      ...suppressionReasons(diff),
+      ...testReasons(changes, diff, normalise(ticket.testFile ?? ''), testMaxLines ?? Number.POSITIVE_INFINITY),
+    ];
+    return { ok: reasons.length === 0, reasons };
+  }
   const reasons = [
     ...sizeReasons(changes, limits),
     ...changes.flatMap((change) => fileReasons(change, limits)),

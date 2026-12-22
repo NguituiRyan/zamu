@@ -7,6 +7,10 @@ export type TicketStatus = 'todo' | 'working' | 'landed' | 'parked' | 'skipped';
 
 export interface Ticket {
   id: string;
+  // An old ledger has no kind: it means 'issue'.
+  kind?: 'issue' | 'tests';
+  // For a tests ticket: the one test file the Fundi may write.
+  testFile?: string;
   rule: string;
   ruleName?: string;
   file: string;
@@ -39,8 +43,8 @@ export interface Ledger {
   restarts: { at: string; ticket?: string; step?: Step }[];
   costUsd: number;
   tickets: Ticket[];
-  baseline?: { issues: number; debtMinutes: number };
-  latest?: { issues: number; debtMinutes: number };
+  baseline?: { issues: number; debtMinutes: number; coverage?: number };
+  latest?: { issues: number; debtMinutes: number; coverage?: number };
   // Issue keys already planned or shown to the scout, so a patrol plans only what is new.
   seenKeys?: string[];
   // Minutes spent waiting for the model to answer again, and the last refusal's reason.

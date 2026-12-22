@@ -60,7 +60,8 @@ function nightDeps(dir: string) {
     },
     sonar: {
       openIssues: async () => [issue('k1', 'S1192')],
-      totals: async () => ({ issues: 1, debtMinutes: 0, lines: 0 }),
+      totals: async () => ({ issues: 1, debtMinutes: 0, lines: 0, coverage: 0 }),
+      untested: async () => [],
     },
     attempt: {
       workspace: {

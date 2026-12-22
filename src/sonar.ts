@@ -51,6 +51,21 @@ export interface Totals {
   issues: number;
   debtMinutes: number;
   lines: number;
+  coverage: number;
+}
+
+export interface UntestedOptions {
+  // Says whether a source file may be tested (include, not exclude, not hands-off).
+  match: (file: string) => boolean;
+  minUncovered: number;
+}
+
+export interface UntestedFile {
+  file: string;
+  uncovered: number;
+  toCover: number;
+  // The uncovered line numbers, in file order.
+  lines: number[];
 }
 
 export type GateOutcome =
@@ -70,6 +85,7 @@ export interface Sonar {
   pullRequestAnalysis(prKey: string, signal?: AbortSignal): Promise<PullRequestAnalysis | undefined>;
   waitForGate(options: WaitForGateOptions): Promise<GateOutcome>;
   totals(): Promise<Totals>;
+  untested(options: UntestedOptions): Promise<UntestedFile[]>;
 }
 
 const PAGE_SIZE = 500;
@@ -118,6 +134,20 @@ interface ProjectStatus {
 
 interface Measures {
   component: { measures: { metric: string; value: string }[] };
+}
+
+interface RawComponent {
+  key: string;
+  measures?: { metric: string; value: string }[];
+}
+
+interface ComponentTree {
+  paging: { total: number };
+  components: RawComponent[];
+}
+
+interface SourceLines {
+  sources: { line: number; lineHits?: number }[];
 }
 
 type Attempt = { retry: true } | { retry: false; body: unknown };
@@ -296,14 +326,58 @@ export function createSonar(options: SonarOptions): Sonar {
   async function totals(): Promise<Totals> {
     const body = (await getJson('/api/measures/component', {
       component: options.projectKey,
-      metricKeys: 'violations,sqale_index,ncloc',
+      metricKeys: 'violations,sqale_index,ncloc,coverage',
     })) as Measures;
     const measures = body.component.measures;
     return {
       issues: measureValue(measures, 'violations'),
       debtMinutes: measureValue(measures, 'sqale_index'),
       lines: measureValue(measures, 'ncloc'),
+      coverage: measureValue(measures, 'coverage'),
     };
+  }
+
+  async function fetchComponents(): Promise<RawComponent[]> {
+    const components: RawComponent[] = [];
+    for (let page = 1; ; page += 1) {
+      const body = (await getJson('/api/measures/component_tree', {
+        component: options.projectKey,
+        metricKeys: 'uncovered_lines,lines_to_cover,lines',
+        qualifiers: 'FIL',
+        ps: String(PAGE_SIZE),
+        p: String(page),
+      })) as ComponentTree;
+      components.push(...body.components);
+      if (body.components.length === 0 || components.length >= body.paging.total) return components;
+    }
+  }
+
+  async function uncoveredLines(key: string, lines: number): Promise<number[]> {
+    const body = (await getJson('/api/sources/lines', {
+      key,
+      from: '1',
+      to: String(lines),
+    })) as SourceLines;
+    return body.sources.filter((source) => source.lineHits === 0).map((source) => source.line);
+  }
+
+  async function untested(request: UntestedOptions): Promise<UntestedFile[]> {
+    const found: UntestedFile[] = [];
+    for (const component of await fetchComponents()) {
+      const file = component.key.startsWith(prefix) ? component.key.slice(prefix.length) : component.key;
+      if (!request.match(file)) continue;
+      const measures = component.measures ?? [];
+      const uncovered = measureValue(measures, 'uncovered_lines');
+      const lines = measureValue(measures, 'lines');
+      if (uncovered < request.minUncovered || lines === 0) continue;
+      found.push({
+        file,
+        uncovered,
+        toCover: measureValue(measures, 'lines_to_cover'),
+        lines: await uncoveredLines(component.key, lines),
+      });
+    }
+    return found;
   }
 
   return {
@@ -311,5 +385,6 @@ export function createSonar(options: SonarOptions): Sonar {
     pullRequestAnalysis,
     waitForGate,
     totals,
+    untested,
   };
 }

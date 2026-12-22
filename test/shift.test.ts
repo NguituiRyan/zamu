@@ -110,7 +110,8 @@ function harness(dir: string, options: HarnessOptions) {
         state.openCalls += 1;
         return state.openCalls >= 2 && options.laterIssues ? [...options.issues, ...options.laterIssues] : [...options.issues];
       },
-      totals: async () => ({ issues: options.issues.length, debtMinutes: 0, lines: 0 }),
+      totals: async () => ({ issues: options.issues.length, debtMinutes: 0, lines: 0, coverage: 0 }),
+      untested: async () => [],
     },
     attempt: {
       workspace: {

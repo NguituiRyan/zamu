@@ -17,7 +17,7 @@ export interface ShiftDeps {
   lockPath: string;
   runsDir: string;
   crew: Crew;
-  sonar: Pick<Sonar, 'openIssues' | 'totals'>;
+  sonar: Pick<Sonar, 'openIssues' | 'totals' | 'untested'>;
   attempt: AttemptDeps;
   report: (dir: string, ledger: Ledger) => Promise<void>;
   // Opens or updates the morning pull request; undefined when the night branch is not ahead of the default branch.

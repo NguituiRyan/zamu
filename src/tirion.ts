@@ -73,19 +73,36 @@ const LIMITS = [
   'Finish with one sentence saying what changed.',
 ].join('\n');
 
-export function buildTask(ticket: Ticket, feedback?: string, lessons: readonly string[] = []): string {
-  const parts = [
-    `Fix the SonarQube issues in ${ticket.file}.`,
-    `Rule ${ticket.rule}${ticket.ruleName ? ` (${ticket.ruleName})` : ''}. Issues:`,
-    ...ticket.issues.map(
-      (issue) => `- ${ticket.file}:${issue.line ?? '?'} ${issue.message} (rule ${ticket.rule}, issue ${issue.key})`,
-    ),
+const TESTS_LIMITS = [
+  'Limits: write only the test file named below. Do not change the source file or any other file.',
+  'Do not add .only, .skip, .todo or snapshots, and do not delete tests.',
+  'Do not add dependencies. Do not change configuration, package.json or lockfiles. Do not commit.',
+  "Do not run the project's checks, tests or installs: they run right after you finish, and a failure comes back to you.",
+  'Finish with one sentence saying what the tests cover.',
+].join('\n');
+
+function testsParts(ticket: Ticket): string[] {
+  return [
+    `Write tests for ${ticket.file} in ${ticket.testFile ?? ''}. The lines listed as uncovered in the coverage report need tests.`,
   ];
+}
+
+export function buildTask(ticket: Ticket, feedback?: string, lessons: readonly string[] = []): string {
+  const tests = ticket.kind === 'tests';
+  const parts = tests
+    ? testsParts(ticket)
+    : [
+        `Fix the SonarQube issues in ${ticket.file}.`,
+        `Rule ${ticket.rule}${ticket.ruleName ? ` (${ticket.ruleName})` : ''}. Issues:`,
+        ...ticket.issues.map(
+          (issue) => `- ${ticket.file}:${issue.line ?? '?'} ${issue.message} (rule ${ticket.rule}, issue ${issue.key})`,
+        ),
+      ];
   if (ticket.hint) parts.push(`Hint: ${ticket.hint}`);
   if (feedback) parts.push(`The last attempt was sent back: ${feedback}`);
   if (lessons.length > 0) parts.push('Lessons from earlier tickets:', ...lessons.map((lesson) => `- ${lesson}`));
   parts.push('Line numbers may have moved a little since the analysis: go by the message.');
-  parts.push(LIMITS);
+  parts.push(tests ? TESTS_LIMITS : LIMITS);
   return parts.join('\n');
 }
 

@@ -83,6 +83,7 @@ const measuresBody = {
       { metric: 'violations', value: '12' },
       { metric: 'sqale_index', value: '340' },
       { metric: 'ncloc', value: '5000' },
+      { metric: 'coverage', value: '81.5' },
     ],
   },
 };
@@ -255,7 +256,7 @@ test('a network error is retried after a backoff', async () => {
   const { sonar, delays } = harness({
     '/api/measures/component': [new Error('socket hang up'), { body: measuresBody }],
   });
-  assert.deepEqual(await sonar.totals(), { issues: 12, debtMinutes: 340, lines: 5000 });
+  assert.deepEqual(await sonar.totals(), { issues: 12, debtMinutes: 340, lines: 5000, coverage: 81.5 });
   assert.deepEqual(delays, [1_000]);
 });
 
@@ -282,7 +283,7 @@ test('totals reads violations, debt and lines from the measures', async () => {
   const { sonar, calls } = harness({
     '/api/measures/component': [{ body: measuresBody }],
   });
-  assert.deepEqual(await sonar.totals(), { issues: 12, debtMinutes: 340, lines: 5000 });
+  assert.deepEqual(await sonar.totals(), { issues: 12, debtMinutes: 340, lines: 5000, coverage: 81.5 });
   assert.equal(calls[0]?.url.searchParams.get('component'), 'zamu');
-  assert.equal(calls[0]?.url.searchParams.get('metricKeys'), 'violations,sqale_index,ncloc');
+  assert.equal(calls[0]?.url.searchParams.get('metricKeys'), 'violations,sqale_index,ncloc,coverage');
 });
