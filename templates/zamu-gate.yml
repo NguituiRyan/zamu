@@ -1,0 +1,45 @@
+# Added by Zamu to the night branch only. SonarQube judges every pull request the night crew opens.
+name: Zamu gate
+
+on:
+  pull_request:
+    branches: [night-shift]
+  push:
+    branches: [night-shift]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zamu-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Tests and SonarQube
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          # The commit the crew pushed, not GitHub's test merge, so that the verdict is for that exact commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Tests with coverage
+        run: |
+          version="$(node -p "JSON.parse(fs.readFileSync('node_modules/vitest/package.json', 'utf8')).version")"
+          npm install --no-save --no-audit --no-fund "@vitest/coverage-v8@$version"
+          npx vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov
+      - name: SonarQube
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORG }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
