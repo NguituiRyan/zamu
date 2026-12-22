@@ -1,0 +1,118 @@
+{
+  "src/clamp.ts": [
+    "export function clamp(value: number, low: number, high: number): number {",
+    "  if (value < low) return low;;",
+    "  if (value > high) return high;",
+    "  return value;",
+    "}",
+    ""
+  ],
+  "src/format.ts": [
+    "export function label(kind: string): string {",
+    "  return kind === 'error' ? 'ERR' : kind === 'warn' ? 'WARN' : 'INFO';",
+    "}",
+    "",
+    "export function padLeft(text: string, width: number): string {",
+    "  return text.padStart(width);",
+    "}",
+    ""
+  ],
+  "src/index.ts": [
+    "export { clamp } from './clamp.ts';",
+    "export { label, padLeft } from './format.ts';",
+    "export { parseCount } from './parse.ts';",
+    "export { joinSlugs, slug, trimDashes } from './slug.ts';",
+    "export { sum } from './sum.ts';",
+    ""
+  ],
+  "src/parse.ts": [
+    "export function parseCount(text: string): number {",
+    "  const value = Number(text);",
+    "  return Number.isInteger(value) && value >= 0 ? value : 0;",
+    "}",
+    ""
+  ],
+  "src/slug.ts": [
+    "export function slug(text: string): string {",
+    "  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-');",
+    "}",
+    "",
+    "export function joinSlugs(parts: string[]): string {",
+    "  return parts.map(slug).join('-');",
+    "}",
+    "",
+    "export function trimDashes(text: string): string {",
+    "  return text.replace(/^-+|-+$/g, '');",
+    "}",
+    ""
+  ],
+  "src/sum.ts": [
+    "export function sum(values: number[]): number {",
+    "  return values.reduce((total, value) => total + value, 0);",
+    "}",
+    ""
+  ],
+  "test/clamp.test.ts": [
+    "import { test } from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    "import { clamp } from '../src/clamp.ts';",
+    "",
+    "test('clamp keeps a value inside the range', () => {",
+    "  assert.equal(clamp(5, 0, 3), 3);",
+    "  assert.equal(clamp(-1, 0, 3), 0);",
+    "  assert.equal(clamp(2, 0, 3), 2);",
+    "});",
+    ""
+  ],
+  "test/format.test.ts": [
+    "import { test } from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    "import { label, padLeft } from '../src/format.ts';",
+    "",
+    "test('label maps kinds to short names', () => {",
+    "  assert.equal(label('error'), 'ERR');",
+    "  assert.equal(label('warn'), 'WARN');",
+    "  assert.equal(label('other'), 'INFO');",
+    "});",
+    "",
+    "test('padLeft pads to the width', () => {",
+    "  assert.equal(padLeft('7', 3), '  7');",
+    "});",
+    ""
+  ],
+  "test/parse.test.ts": [
+    "import { test } from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    "import { parseCount } from '../src/parse.ts';",
+    "",
+    "test('parseCount reads whole non-negative numbers', () => {",
+    "  assert.equal(parseCount('12'), 12);",
+    "  assert.equal(parseCount('-1'), 0);",
+    "  assert.equal(parseCount('x'), 0);",
+    "});",
+    ""
+  ],
+  "test/slug.test.ts": [
+    "import { test } from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    "import { joinSlugs, slug, trimDashes } from '../src/slug.ts';",
+    "",
+    "test('slug makes a url-safe name', () => {",
+    "  assert.equal(slug('Hello World'), 'hello-world');",
+    "  assert.equal(joinSlugs(['a b', 'c']), 'a-b-c');",
+    "  assert.equal(trimDashes('--x--'), 'x');",
+    "});",
+    ""
+  ],
+  "test/sum.test.ts": [
+    "import { test } from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    "import { sum } from '../src/sum.ts';",
+    "",
+    "test('sum adds the values', () => {",
+    "  assert.equal(sum([1, 2, 3]), 6);",
+    "  assert.equal(sum([]), 0);",
+    "});",
+    ""
+  ]
+}

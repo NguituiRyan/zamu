@@ -12,6 +12,8 @@
   },
   "scripts": {
     "start": "node src/cli.ts start",
+    "plug-test": "node rehearsal/pull-the-plug.ts",
+    "rehearsal": "node rehearsal/run.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
     "coverage": "node -e \"fs.mkdirSync('coverage',{recursive:true})\" && node --test --experimental-test-coverage --test-coverage-include=src/** --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout"

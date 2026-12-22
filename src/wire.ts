@@ -1,4 +1,5 @@
 import { join, resolve } from 'node:path';
+import type { ModelProvider } from '@future-agi/omega-core';
 import type { Env, ZamuConfig } from './config.ts';
 import { createCrew } from './crew/agents.ts';
 import type { AttemptDeps } from './crew/ticket-workflow.ts';
@@ -33,6 +34,12 @@ export interface WireInput {
   transport?: typeof fetch;
   clock?: Clock;
   sleep?: Sleep;
+  // Test and rehearsal seams: a model provider in place of the configured one, and arguments placed before
+  // Tirion's own, such as a script to run with node. Absent, the real model and the real Tirion are used.
+  provider?: ModelProvider;
+  launchPrefix?: string[];
+  // Clone address of the target: the GitHub URL when absent, a local bare repository in the rehearsal.
+  repoUrl?: string;
 }
 
 export interface Wired {
@@ -115,7 +122,7 @@ export function wireShift(input: WireInput): Wired {
   const workspace = createWorkspace({
     exec: git,
     dir,
-    repo: { url: `https://github.com/${config.target.repo}.git` },
+    repo: { url: input.repoUrl ?? `https://github.com/${config.target.repo}.git` },
     nightBranch: config.target.nightBranch,
   });
   const github = createGitHub({ exec: git, repo: config.target.repo, nightBranch: config.target.nightBranch });
@@ -127,13 +134,14 @@ export function wireShift(input: WireInput): Wired {
     fetch: sonarFetch(input.transport),
     sleep: input.sleep ?? sleepFor,
   });
-  const crew = createCrew({ config });
+  const crew = createCrew({ config, provider: input.provider });
   const fundi = createFundi({
     config: config.tirion,
     dir,
     night: nightId,
     sessionsPath: resolve(cwd, '.zamu', 'sessions.json'),
     env,
+    launchPrefix: input.launchPrefix,
   });
   const attempt: AttemptDeps = {
     workspace,

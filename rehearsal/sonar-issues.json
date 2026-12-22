@@ -1,0 +1,5 @@
+[
+  { "key": "AY-1", "rule": "typescript:S3358", "file": "src/format.ts", "line": 2, "message": "Extract this nested ternary operation into an independent statement." },
+  { "key": "AY-2", "rule": "typescript:S1192", "file": "src/slug.ts", "line": 2, "message": "Define a constant instead of duplicating this literal '-' 2 times." },
+  { "key": "AY-3", "rule": "typescript:S1116", "file": "src/clamp.ts", "line": 2, "message": "Remove this unnecessary semicolon." }
+]
