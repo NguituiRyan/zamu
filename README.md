@@ -1,8 +1,12 @@
 # Zamu
 
-*Zamu* is Swahili for a shift. In Nairobi, the night guard's shift is a *zamu ya usiku*, and every guard keeps an Occurrence Book: one line for everything that happened.
+At ten in the evening on 22 December a coding agent said its work was done. The type check said it was not.
 
-Zamu is a night crew for your SonarQube backlog. While you sleep it takes the open issues one small ticket at a time, has each one fixed by [Tirion](https://github.com/tirioncode/tirion), Sonar's coding agent, and merges a fix into a separate branch only when your own checks pass and SonarQube's quality gate is green for that exact commit. In the morning you get one pull request to accept or refuse, and a page that starts with what needs you.
+That night the agent said "done" 60 times. Zamu let 30 of those changes in. Eight of the others failed the type check or the tests, and would have been merged by a script that takes "done" for an answer.
+
+**Zamu is a night crew for your SonarQube backlog.** While you sleep it takes the open issues one small ticket at a time, has each one fixed by [Tirion](https://github.com/tirioncode/tirion), Sonar's coding agent, and merges a fix into a separate branch only when your own checks pass and SonarQube's quality gate is green for that exact commit. In the morning you get one pull request to accept or refuse, and a page that starts with what needs you.
+
+*Zamu* is Swahili for a shift. In Nairobi the night guard's shift is a *zamu ya usiku*, and the guard writes everything that happens in an Occurrence Book. Zamu keeps one too.
 
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=NguituiRyan_zamu&metric=alert_status)](https://sonarcloud.io/summary/overall?id=NguituiRyan_zamu)
 
@@ -45,7 +49,7 @@ Each attempt is one Omega workflow. After every step its checkpoint is written t
 | No edits outside the ticket's files, no deleted tests, no config or lockfile changes, no `NOSONAR` | `src/guard.ts`, before anything is pushed |
 | Finished work is never repeated | `src/ledger.ts` and the checkpoints |
 | At your spending cap it starts no more tickets and makes no more model calls. It keeps watching SonarQube until the shift ends | `src/shift.ts` |
-| It does not give up, or throw work away, when the model, SonarQube or GitHub stops answering. It waits and tries again | `src/refusal.ts`, `src/shift-refusal.ts` |
+| It does not give up when the model, SonarQube or GitHub stops answering. It waits and tries again (one GitHub error got past this, see [what went wrong](#what-went-wrong)) | `src/refusal.ts`, `src/shift-refusal.ts` |
 
 ## Try it in two minutes, without any keys
 
@@ -97,6 +101,48 @@ With `target.tests` in the settings the crew has a second chore. When the open i
 ```
 
 This goes inside `target`. The order of `include` is the order of the work, so put the code that matters most first. The coverage command has to write `coverage/lcov.info`.
+
+## The night in this repository
+
+`runs/` holds the log of a real, unattended night: `night-shift.log` line by line, `events.jsonl` for machines, `ledger.json` with every ticket, and the morning report.
+
+The code it worked on is [a public savings-group app](https://github.com/NguituiRyan/chamapot) from November, older than Zamu. Zamu had practised there before: pull requests 1 to 5 come from rehearsals, 6 and up from this night.
+
+| | |
+| --- | --- |
+| Start | 22 December 2026, 19:48:45, Nairobi time |
+| The plug | Pulled at 19:52:55, while Tirion was fixing the second ticket. Started again at 19:53:38 with the same command; the log says `picked up T-002 from step 2 of 7 (fix)` |
+| Untouched | From 19:53:54 to 02:32:14: 6 hours 38 minutes |
+| Tickets | 53 planned and tried: 3 open issues and 50 files without tests |
+| Merged into `night-shift` | 30, of which 7 on the second try: 3 fixes and 27 test files |
+| Left for a person | 23, each with its reason |
+| Test coverage | 15.5% before, 37.2% after |
+| Model cost | $1.12, with a cap of $5 |
+| The morning's pull request | [Number 37](https://github.com/NguituiRyan/chamapot/pull/37), open. Zamu never merges it |
+
+The list was done at 23:01. From then on Zamu looked at SonarQube every ten minutes and found nothing new. Those quiet hours are in the log as they were.
+
+### What the locks were worth
+
+Tirion ended 60 attempts with a finished change. This is what happened to them:
+
+| | |
+| --- | --- |
+| Merged | 30 |
+| Refused: longer than the 250 lines allowed | 17 |
+| Refused: the tests failed | 6 |
+| Refused: the type check failed | 2 |
+| Refused: the promised lines were still not tested | 2 |
+| Refused by the Inspector, after a green gate | 2 |
+| Lost: GitHub failed while the pull request was being opened | 1 |
+
+A refused change goes back once, with the reason. Tirion ran on a small, cheap model, and the length limit is our own choice.
+
+### What went wrong
+
+- **Zamu threw away six finished tests.** Tirion is asked to begin its answer with `FOUND:` when the code itself looks wrong. Six times it wrote `FOUND: none`. Zamu read that as a problem found and parked the ticket. Not fixed yet: this repository still holds the code exactly as it ran that night.
+- **One finished test was lost to a GitHub error.** Zamu waits and tries again when GitHub is away, but it did not know this error (`Something went wrong while executing your query`). Not fixed yet either.
+- **Of six problems Tirion reported in the app's code, one was wrong.** Three are real and small, two are comments that promise more than the code does. In the sixth, Tirion was sure that PayPal names a field `invoices`; PayPal's own specification says `items`. That is why a report is a ticket for a person and not a fix.
 
 ## How it was built
 
