@@ -102,6 +102,8 @@ export type Facts = {
   morningPr?: { number: number; url: string };
   // When the spending cap was reached, if it was.
   capReachedAt?: string;
+  // Minutes waited when the shift ended while the model still refused calls; undefined otherwise.
+  stillRefusedMinutes?: number;
 };
 
 export type ClerkWriter = (facts: Facts) => Promise<ClerkAnswer>;
@@ -128,12 +130,22 @@ export interface WriteReportInput {
 
 const SENT_BACK = /^(\S+) sent back, attempt (\d+) starts: (.*)$/;
 const FINISHED = /^(\S+) (landed|parked): (.*)$/;
-const WAIT = /waiting \d+ minutes|refused|answers again|lost the network/;
+const WAIT = /waiting \d+ minutes|refused|answers again|lost the network|trying again in \d+ minutes|still failing after \d+ minutes/;
+const REFUSING = /trying again in \d+ minutes|still failing after \d+ minutes/;
+const ANSWERS = /answers again/;
 const SHIFT_OVER = /^shift over: (.*)$/;
 const NUMBER = /\d+(?:\.\d+)?/g;
 
 function group(match: RegExpExecArray | null, index: number): string {
   return match?.[index] ?? '';
+}
+
+// A provider's JSON error is of no use to a reader: the text before its first "{" and after its last "}" is kept.
+export function plainWait(text: string): string {
+  const open = text.indexOf('{');
+  if (open === -1) return text;
+  const close = text.lastIndexOf('}');
+  return `${text.slice(0, open).trimEnd()}${text.slice(close + 1).trimStart()}`.trim();
 }
 
 function ticketName(ticket: Ticket): string {
@@ -214,7 +226,7 @@ function eventLines(event: ShiftEvent, ledger: Ledger): BookLine[] {
     const stamp: 'landed' | 'parked' = group(done, 2) === 'landed' ? 'landed' : 'parked';
     return [{ at: event.at, text: `${group(done, 1)} ${stamp}`, remark: group(done, 3), href: prUrlOf(ledger, group(done, 1)), stamp }];
   }
-  return isWait(event) ? [{ at: event.at, text: event.text }] : [];
+  return isWait(event) ? [{ at: event.at, text: plainWait(event.text) }] : [];
 }
 
 function shiftOverReason(events: readonly ShiftEvent[]): string | undefined {
@@ -278,6 +290,16 @@ function parkedRows(parked: readonly Ticket[], events: readonly ShiftEvent[]): P
     .sort((a, b) => Number(b.found) - Number(a.found));
 }
 
+// The model was still refusing when the shift ended: the last refusal line came after the last answer.
+function stillRefusedMinutes(ledger: Ledger, events: readonly ShiftEvent[]): number | undefined {
+  let refusing = false;
+  for (const event of events) {
+    if (REFUSING.test(event.text)) refusing = true;
+    else if (ANSWERS.test(event.text)) refusing = false;
+  }
+  return refusing ? (ledger.refusals?.minutes ?? 0) : undefined;
+}
+
 // Every figure is computed here; the clerk only words them.
 export function buildFacts(input: FactsInput): Facts {
   const { ledger, events, sonarUrl, repo, nightBranch } = input;
@@ -319,12 +341,13 @@ export function buildFacts(input: FactsInput): Facts {
     landed: landed.map(landedRow),
     parked: parkedRows(parked, events),
     sentBack: sentBackOf(events),
-    waits: events.filter(isWait).map((event) => event.text),
+    waits: events.filter(isWait).map((event) => plainWait(event.text)),
     book: buildBook(ledger, events),
     nightPrUrl: `https://github.com/${repo}/pulls?q=${encodeURIComponent(`is:pr is:open head:${nightBranch}`)}`,
     sonarUrl,
     morningPr: ledger.morningPullRequest,
     capReachedAt: ledger.capReachedAt,
+    stillRefusedMinutes: stillRefusedMinutes(ledger, events),
   };
 }
 

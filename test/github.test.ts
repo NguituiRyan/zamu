@@ -156,6 +156,20 @@ test('morning reads the default branch with gh repo view and the repository as a
   assert.deepEqual(calls[0]?.slice(1, 5), ['repo', 'view', REPO, '--json']);
 });
 
+test('morning leaves an open pull request as it is when no ticket landed tonight', async () => {
+  const { gh, calls } = github((args) => {
+    if (args[0] === 'repo') return { stdout: JSON.stringify({ defaultBranchRef: { name: 'main' } }) };
+    if (args[0] === 'api') return { stdout: '2\n' };
+    if (args[0] === 'pr' && args[1] === 'list') return { stdout: JSON.stringify([{ number: 5, url: 'https://github.com/owner/name/pull/5', state: 'OPEN' }]) };
+    return undefined;
+  });
+  const pr = await gh.morning({ title: 'Tonight', body: 'Landed: none', refresh: false });
+  assert.equal(pr?.number, 5);
+  assert.equal(pr?.url, 'https://github.com/owner/name/pull/5');
+  assert.equal(callsOf(calls, ['pr', 'edit']).length, 0);
+  assert.equal(callsOf(calls, ['pr', 'create']).length, 0);
+});
+
 test('a failing gh command throws with its error text', async () => {
   const { gh } = github(() => ({ code: 1, stderr: 'HTTP 500: boom\n' }));
   await assert.rejects(gh.comment(9, 'hi'), /HTTP 500: boom/);

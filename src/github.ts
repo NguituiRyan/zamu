@@ -31,7 +31,7 @@ export interface GitHub {
   /** The pull request for a branch that is open or merged, if there is one. */
   find(branch: string): Promise<PullRequest | undefined>;
   /** The one morning pull request from the night branch into the default branch; undefined when the night branch is not ahead. */
-  morning(input: { title: string; body: string }): Promise<PullRequest | undefined>;
+  morning(input: { title: string; body: string; refresh?: boolean }): Promise<PullRequest | undefined>;
 }
 
 interface RawPullRequest {
@@ -196,7 +196,8 @@ export function createGitHub(options: GitHubOptions): GitHub {
   }
 
   // The morning pull request is reused while open. Zamu never merges it: a person does, so merge refuses it.
-  async function morning({ title, body }: { title: string; body: string }): Promise<PullRequest | undefined> {
+  // With refresh false (no ticket landed tonight) an open morning pull request keeps its title and body.
+  async function morning({ title, body, refresh = true }: { title: string; body: string; refresh?: boolean }): Promise<PullRequest | undefined> {
     const view = JSON.parse(await gh(['repo', 'view', repo, '--json', 'defaultBranchRef'])) as {
       defaultBranchRef: { name: string };
     };
@@ -208,6 +209,7 @@ export function createGitHub(options: GitHubOptions): GitHub {
     ) as RawPullRequest[];
     const existing = open[0];
     if (existing !== undefined) {
+      if (!refresh) return { number: existing.number, url: existing.url, state: existing.state };
       await gh(['pr', 'edit', String(existing.number), '--repo', repo, '--title', hide(title), '--body', hide(body)]);
       return { number: existing.number, url: existing.url, state: existing.state };
     }

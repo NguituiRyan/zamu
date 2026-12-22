@@ -289,7 +289,7 @@ export function wireShift(input: WireInput): Wired {
       );
     },
     lessons: createLessons(resolve(cwd, DEFAULT_LESSONS_PATH)),
-    morning: (ledger) => github.morning({ title: morningTitle(ledger), body: morningBody(ledger) }),
+    morning: (ledger) => github.morning({ title: morningTitle(ledger), body: morningBody(ledger), refresh: ledger.tickets.some((ticket) => ticket.status === 'landed') }),
     stop: input.stop,
     echo: input.out,
     secrets,

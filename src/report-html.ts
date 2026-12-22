@@ -152,6 +152,9 @@ function wentWrong(facts: Facts): string {
     ),
     ...facts.restarts.map((row) => `<li><span class="mono">${esc(clockOf(row.at))}</span> ${esc(restartSentence(row))}.</li>`),
     ...facts.waits.map((text) => `<li>Waited: ${esc(text)}.</li>`),
+    ...(facts.stillRefusedMinutes === undefined
+      ? []
+      : [`<li>The model was still refusing calls when the shift ended, after ${facts.stillRefusedMinutes} minutes of waiting.</li>`]),
   ];
   if (items.length === 0) {
     return '<p>Nothing went wrong: no send-backs, failed checks, failed gates, restarts or waits.</p>';

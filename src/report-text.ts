@@ -82,6 +82,9 @@ function whatWentWrong(facts: Facts): string[] {
     ...facts.restarts.map((row) => `- ${clockOf(row.at)} ${md(restartSentence(row))}.`),
     ...facts.waits.map((text) => `- Waited: ${md(text)}.`),
   ];
+  if (facts.stillRefusedMinutes !== undefined) {
+    items.push(`- The model was still refusing calls when the shift ended, after ${facts.stillRefusedMinutes} minutes of waiting.`);
+  }
   if (items.length === 0) items.push('Nothing went wrong: no send-backs, failed checks, failed gates, restarts or waits.');
   return ['## What went wrong', '', ...items, ''];
 }

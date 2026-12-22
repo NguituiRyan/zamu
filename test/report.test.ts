@@ -196,6 +196,61 @@ test('a hostile issue message is escaped in both files', async () => {
   });
 });
 
+const PROVIDER_LINE = 'Model provider anthropic failed: 429 {"type":"error","error":{"type":"rate_limit_error"}}; trying again in 5 minutes';
+
+test('a provider wait line is a wait, shown without its JSON in the report and the book', async () => {
+  await withTempDir(async (dir) => {
+    const events: ShiftEvent[] = [
+      { at: '2026-12-22T19:26:00.000Z', who: 'system', text: PROVIDER_LINE },
+      { at: '2026-12-22T19:31:00.000Z', who: 'system', text: 'the model answers again after 5 minutes; work goes on' },
+    ];
+    const ledger: Ledger = { ...fixtureLedger(), restarts: [] };
+    const facts = buildFacts({ ledger, events, sonarUrl: SONAR, repo: REPO, nightBranch: 'night-shift' });
+    const shown = 'Model provider anthropic failed: 429; trying again in 5 minutes';
+    assert.deepEqual(facts.waits, [shown, 'the model answers again after 5 minutes; work goes on']);
+    assert.ok(facts.book.some((line) => line.text === shown));
+    await writeReport({ facts, clerk: failingClerk, dir });
+    const md = await readFile(join(dir, 'morning-report.md'), 'utf8');
+    const html = await readFile(join(dir, 'morning-report.html'), 'utf8');
+    assert.ok(md.includes(`Waited: ${shown}.`));
+    assert.ok(html.includes(`Waited: ${shown}.`));
+    assert.doesNotMatch(md, /rate_limit_error|\{"type"/);
+    assert.doesNotMatch(html, /rate_limit_error|\{"type"/);
+  });
+});
+
+test('a still-failing line is a wait too', () => {
+  const events: ShiftEvent[] = [
+    { at: '2026-12-22T20:00:00.000Z', who: 'system', text: 'still failing after 30 minutes: Model provider anthropic failed: 429 {"type":"error"}' },
+  ];
+  const facts = buildFacts({ ledger: { ...fixtureLedger(), restarts: [] }, events, sonarUrl: SONAR, repo: REPO, nightBranch: 'night-shift' });
+  assert.deepEqual(facts.waits, ['still failing after 30 minutes: Model provider anthropic failed: 429']);
+});
+
+test('a shift that ends while the model still refuses says so, with the minutes from the ledger', async () => {
+  await withTempDir(async (dir) => {
+    const events: ShiftEvent[] = [{ at: '2026-12-22T19:26:00.000Z', who: 'system', text: PROVIDER_LINE }];
+    const ledger: Ledger = { ...fixtureLedger(), restarts: [], refusals: { minutes: 38, reason: 'Model provider anthropic failed: 429' } };
+    const facts = buildFacts({ ledger, events, sonarUrl: SONAR, repo: REPO, nightBranch: 'night-shift' });
+    const sentence = 'The model was still refusing calls when the shift ended, after 38 minutes of waiting.';
+    await writeReport({ facts, clerk: failingClerk, dir });
+    const md = await readFile(join(dir, 'morning-report.md'), 'utf8');
+    const html = await readFile(join(dir, 'morning-report.html'), 'utf8');
+    assert.ok(md.includes(sentence));
+    assert.ok(html.includes(sentence));
+  });
+});
+
+test('a model that answers again before the end is not reported as still refusing', () => {
+  const events: ShiftEvent[] = [
+    { at: '2026-12-22T19:26:00.000Z', who: 'system', text: PROVIDER_LINE },
+    { at: '2026-12-22T19:31:00.000Z', who: 'system', text: 'the model answers again after 5 minutes; work goes on' },
+  ];
+  const ledger: Ledger = { ...fixtureLedger(), restarts: [], refusals: { minutes: 5, reason: 'x' } };
+  const facts = buildFacts({ ledger, events, sonarUrl: SONAR, repo: REPO, nightBranch: 'night-shift' });
+  assert.equal(facts.stillRefusedMinutes, undefined);
+});
+
 test('the clerk opening is used only when every number in it is in the facts', async () => {
   const facts = fixtureFacts();
   const plain = plainOpening(facts);
