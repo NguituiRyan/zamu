@@ -10,7 +10,7 @@ import { openLedger, type Ledger } from './ledger.ts';
 import { createCrew } from './crew/agents.ts';
 import { checkTirion, type StartupCheck } from './tirion.ts';
 import { initTarget } from './init-target.ts';
-import { newestNight, reportNight, targetOf } from './report.ts';
+import { newestNight, nightNamed, reportNight, targetOf, type ClerkWriter } from './report.ts';
 import { nightIdFor, openNight } from './shift-night.ts';
 import { ShiftLockedError } from './shift-lock.ts';
 import { runShift, type RunShiftOptions, type ShiftResult } from './shift.ts';
@@ -18,7 +18,7 @@ import { wireShift, type Clock, type Sleep, type Wired, type WireInput } from '.
 
 const DEFAULT_CONFIG = 'zamu.config.json';
 const USAGE =
-  'usage: zamu <start [--hours N] | status | doctor | report [night-id] | init-target [--yes] [--sonar-properties path]> [--config path]';
+  'usage: zamu <start [--hours N] | status | doctor | report [night-id] | init-target [--yes]> [--config path]';
 
 export interface CliIo {
   cwd: string;
@@ -35,13 +35,14 @@ export interface CliIo {
   shift?: (options: RunShiftOptions) => Promise<ShiftResult>;
   // Starts Tirion once before a shift; the real check when absent.
   startTirion?: (config: ZamuConfig) => Promise<StartupCheck>;
+  // Writes the clerk's opening; the real Clerk when absent.
+  clerk?: ClerkWriter;
 }
 
 interface Flags {
   hours?: string;
   config?: string;
   yes?: boolean;
-  sonarProperties?: string;
 }
 
 function messageOf(error: unknown): string {
@@ -134,9 +135,10 @@ async function report(nightId: string | undefined, flags: Flags, io: CliIo): Pro
     return 1;
   }
   const runsDir = resolve(io.cwd, 'runs');
-  const id = nightId ?? (await newestNight(runsDir));
+  // A typed id is only compared with the folder names; the name used from here on is the listed one.
+  const id = nightId === undefined ? await newestNight(runsDir) : await nightNamed(runsDir, nightId);
   if (id === undefined) {
-    io.err('no night to report');
+    io.err(nightId === undefined ? 'no night to report' : `no night named ${nightId}`);
     return 1;
   }
   const dir = resolve(runsDir, id);
@@ -145,8 +147,8 @@ async function report(nightId: string | undefined, flags: Flags, io: CliIo): Pro
     io.err(`no night named ${id}`);
     return 1;
   }
-  const crew = createCrew({ config: prepared.config });
-  await reportNight(dir, store.ledger(), targetOf(prepared.config), (facts) => crew.clerk(facts));
+  const clerk: ClerkWriter = io.clerk ?? ((facts) => createCrew({ config: prepared.config }).clerk(facts));
+  await reportNight(dir, store.ledger(), targetOf(prepared.config), clerk);
   io.out(`wrote ${resolve(dir, 'morning-report.html')}`);
   return 0;
 }
@@ -166,7 +168,6 @@ async function initTargetCommand(flags: Flags, io: CliIo): Promise<number> {
       cwd: io.cwd,
       exec: io.exec ?? runProcess,
       yes: flags.yes === true,
-      sonarPropertiesPath: flags.sonarProperties,
       out: io.out,
     });
     return 0;
@@ -188,8 +189,6 @@ async function doctor(flags: Flags, io: CliIo): Promise<number> {
   return checks.some((check) => check.status === 'fail') ? 1 : 0;
 }
 
-const NIGHT_ID = /^night-[0-9A-Za-z-]+$/;
-
 // Edge check for --config: a .json file inside the current folder. Returns the resolved path.
 function checkedConfigPath(value: string | undefined, cwd: string): string {
   const folder = resolve(cwd);
@@ -198,15 +197,6 @@ function checkedConfigPath(value: string | undefined, cwd: string): string {
     throw new Error(`--config must be a .json file inside ${folder}, got ${value ?? DEFAULT_CONFIG}`);
   }
   return path;
-}
-
-// Edge check for a night id: a plain name whose folder lies inside runs/.
-function checkedNightId(id: string, cwd: string): string {
-  const runsDir = resolve(cwd, 'runs');
-  if (!NIGHT_ID.test(id) || !resolve(runsDir, id).startsWith(runsDir + sep)) {
-    throw new Error(`${id} is not a night id (night- followed by letters, digits or dashes)`);
-  }
-  return id;
 }
 
 // Runs one command and returns its exit code. Errors are printed as one line, never as a stack.
@@ -222,14 +212,12 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
         hours: { type: 'string' },
         config: { type: 'string' },
         yes: { type: 'boolean' },
-        'sonar-properties': { type: 'string' },
       },
     });
     flags = {
       hours: parsed.values.hours,
       config: parsed.values.config,
       yes: parsed.values.yes,
-      sonarProperties: parsed.values['sonar-properties'],
     };
     command = parsed.positionals[0];
     nightId = parsed.positionals[1];
@@ -240,7 +228,6 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
   }
   try {
     flags.config = checkedConfigPath(flags.config, io.cwd);
-    if (command === 'report' && nightId !== undefined) nightId = checkedNightId(nightId, io.cwd);
   } catch (error) {
     io.err(messageOf(error));
     return 1;

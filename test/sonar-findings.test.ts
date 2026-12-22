@@ -55,13 +55,13 @@ test('a --config inside the current folder is accepted', async () => {
   });
 });
 
-test('a night id outside the pattern is refused and no runs folder is created', async () => {
+test('a night id that is not a folder in runs/ is refused and no runs folder is created', async () => {
   await withTempDir(async (dir) => {
     await writeFile(join(dir, 'zamu.config.json'), JSON.stringify(GOOD_CONFIG));
     const { io, err } = captureIo(dir, SECRETS);
     assert.equal(await main(['report', '../escape'], io), 1);
     assert.equal(await main(['report', 'run-1'], io), 1);
-    assert.match(err.join('\n'), /is not a night id/);
+    assert.match(err.join('\n'), /no night named run-1/);
     await assert.rejects(access(join(dir, 'runs')));
   });
 });

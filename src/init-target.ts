@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ZamuConfig } from './config.ts';
 import type { Exec } from './exec.ts';
@@ -9,7 +8,6 @@ export interface InitTargetOptions {
   cwd: string;
   exec: Exec;
   yes: boolean;
-  sonarPropertiesPath?: string;
   out: (line: string) => void;
 }
 
@@ -43,14 +41,11 @@ export function gateWorkflow(template: string, nightBranch: string): string {
 function planLines(options: InitTargetOptions): string[] {
   const { repo, nightBranch } = options.config.target;
   const { projectKey } = options.config.sonar;
-  const sonar = options.sonarPropertiesPath
-    ? `${options.sonarPropertiesPath} as ${SONAR_PATH}`
-    : `generated from the config (projectKey ${projectKey}, sources ., exclusions node_modules)`;
   return [
     `target: ${repo}, night branch: ${nightBranch}`,
     `would create ${nightBranch} from the head of the default branch, unless it already exists`,
     `would put ${WORKFLOW_PATH} on ${nightBranch} from templates/zamu-gate.yml`,
-    `would put ${SONAR_PATH} on ${nightBranch}: ${sonar}`,
+    `would keep ${SONAR_PATH} on ${nightBranch} when it is already there, whatever it holds; otherwise put one generated from the config (projectKey ${projectKey}, sources ., exclusions node_modules)`,
     'nothing written; run again with --yes to do it',
   ];
 }
@@ -122,12 +117,11 @@ async function putFile(target: Target, file: SonarFile): Promise<string> {
   return current === undefined ? `${file.path} added` : `${file.path} updated`;
 }
 
-async function sonarFile(options: InitTargetOptions): Promise<SonarFile> {
-  if (options.sonarPropertiesPath === undefined) {
-    return { path: SONAR_PATH, text: sonarPropertiesFromConfig(options.config.sonar.projectKey) };
-  }
-  const text = await readFile(resolve(options.cwd, options.sonarPropertiesPath), 'utf8');
-  return { path: SONAR_PATH, text };
+// A sonar-project.properties already on the night branch is kept whatever it holds; otherwise the generated one goes on.
+async function sonarLine(target: Target, projectKey: string): Promise<string> {
+  const existing = await ghIfExists(target, ['api', `repos/${target.repo}/contents/${SONAR_PATH}?ref=${target.nightBranch}`]);
+  if (existing !== undefined) return `${SONAR_PATH} kept (already on ${target.nightBranch}, not overwritten)`;
+  return putFile(target, { path: SONAR_PATH, text: sonarPropertiesFromConfig(projectKey) });
 }
 
 async function workflowFile(nightBranch: string): Promise<SonarFile> {
@@ -151,9 +145,10 @@ export async function initTarget(options: InitTargetOptions): Promise<void> {
   if (target.nightBranch === defaultBranch) {
     throw new Error(`refusing to use ${defaultBranch} as the night branch: it is the default branch`);
   }
-  const files = [await workflowFile(target.nightBranch), await sonarFile(options)];
+  const workflow = await workflowFile(target.nightBranch);
   options.out(await ensureNightBranch(target, defaultBranch));
-  for (const file of files) options.out(await putFile(target, file));
+  options.out(await putFile(target, workflow));
+  options.out(await sonarLine(target, options.config.sonar.projectKey));
   options.out(`gh secret set SONAR_TOKEN --repo ${target.repo}`);
   options.out(`gh variable set SONAR_ORG --repo ${target.repo}`);
 }

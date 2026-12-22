@@ -1,7 +1,4 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import type { ZamuConfig } from '../src/config.ts';
 import type { Exec, ExecResult } from '../src/exec.ts';
@@ -77,15 +74,6 @@ function configFor(nightBranch = 'night-shift'): ZamuConfig {
   };
 }
 
-async function withTempDir(run: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), 'zamu-init-'));
-  try {
-    await run(dir);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
 test('without --yes it prints the plan and makes no gh call', async () => {
   const repo = newRepo();
   const { exec, calls } = fakeGitHub(repo);
@@ -137,16 +125,17 @@ test('a file already holding the same text is left alone', async () => {
     repo.writes.map((write) => write.path),
     ['.github/workflows/zamu-gate.yml'],
   );
-  assert.ok(out.includes('sonar-project.properties left alone (same text)'));
+  assert.ok(out.includes('sonar-project.properties kept (already on night-shift, not overwritten)'));
 });
 
-test('a file with different text is updated with its blob sha', async () => {
+test('an existing sonar-project.properties with other text is kept, not overwritten', async () => {
   const repo = newRepo({ nightExists: true, files: { 'sonar-project.properties': 'old\n' } });
   const { exec } = fakeGitHub(repo);
-  await initTarget({ config: configFor(), cwd: '.', exec, yes: true, out: () => {} });
-  const sonar = repo.writes.find((write) => write.path === 'sonar-project.properties');
-  assert.equal(sonar?.sha, 'sha-sonar-project.properties');
-  assert.match(repo.files['sonar-project.properties'] ?? '', /sonar.projectKey=acme_zamu/);
+  const out: string[] = [];
+  await initTarget({ config: configFor(), cwd: '.', exec, yes: true, out: (line) => out.push(line) });
+  assert.equal(repo.writes.some((write) => write.path === 'sonar-project.properties'), false);
+  assert.equal(repo.files['sonar-project.properties'], 'old\n');
+  assert.ok(out.includes('sonar-project.properties kept (already on night-shift, not overwritten)'));
 });
 
 test('the workflow trigger follows the configured night branch', async () => {
@@ -193,25 +182,6 @@ test('a gh failure with no stderr reports the exit code', async () => {
     initTarget({ config: configFor(), cwd: '.', exec, yes: true, out: () => {} }),
     /exit 7/,
   );
-});
-
-test('--sonar-properties takes the file from disk instead of generating it', async () => {
-  await withTempDir(async (dir) => {
-    await writeFile(join(dir, 'mine.properties'), 'sonar.projectKey=mine\n', 'utf8');
-    const repo = newRepo();
-    const { exec } = fakeGitHub(repo);
-    const out: string[] = [];
-    await initTarget({
-      config: configFor(),
-      cwd: dir,
-      exec,
-      yes: true,
-      sonarPropertiesPath: 'mine.properties',
-      out: (line) => out.push(line),
-    });
-    assert.equal(repo.files['sonar-project.properties'], 'sonar.projectKey=mine\n');
-    assert.ok(out.includes('sonar-project.properties added'));
-  });
 });
 
 test('gateWorkflow replaces only the night-shift trigger', () => {

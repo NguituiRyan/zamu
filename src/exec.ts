@@ -83,10 +83,15 @@ export function buildLaunch(command: string[], platform: NodeJS.Platform): Launc
   return { file: program, args, windowsVerbatimArguments: false };
 }
 
+// taskkill by its absolute path under SystemRoot, so a PATH entry can never supply another program.
+export function taskkillPath(env: Env = process.env): string {
+  return win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+}
+
 function killTree(child: ChildProcess): void {
   if (child.pid === undefined) return;
   if (process.platform === 'win32') {
-    const killer = spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+    const killer = spawn(taskkillPath(), ['/pid', String(child.pid), '/T', '/F'], {
       stdio: 'ignore',
       windowsHide: true,
     });

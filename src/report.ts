@@ -346,6 +346,12 @@ export async function newestNight(runsDir: string): Promise<string | undefined> 
   return newest?.id;
 }
 
+// The folder in runs/ whose name equals the typed id, under the name the listing gives. Nothing else is read.
+export async function nightNamed(runsDir: string, typed: string): Promise<string | undefined> {
+  const entries = await readdir(runsDir, { withFileTypes: true }).catch(() => []);
+  return entries.find((entry) => entry.isDirectory() && entry.name === typed)?.name;
+}
+
 export function targetOf(config: ZamuConfig): ReportTarget {
   const host = stripTrailing(config.sonar.host, '/');
   const organization = config.sonar.organization === '' ? '' : `&organization=${encodeURIComponent(config.sonar.organization)}`;
