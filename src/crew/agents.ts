@@ -120,6 +120,8 @@ const INSPECTOR_INSTRUCTIONS = [
   'Answer approve, send_back or park, with a reason.',
   'Look for changed behaviour, unrelated edits, and fixes that only hide the issue (suppressions, disabled checks).',
   'Say send_back only with one concrete instruction for the fix.',
+  'For a tests ticket (Kind: tests in the input) the change adds tests, not a fix. Approve when the tests would fail if the code were wrong. Send back when an expected value is copied from the implementation instead of reasoned, when an assertion passes whatever the code does, or when a mock replaces the very thing under test.',
+  'For issue tickets nothing changes.',
 ].join('\n');
 
 const CLERK_INSTRUCTIONS = [

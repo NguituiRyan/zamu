@@ -23,6 +23,12 @@ test('coveredLines matches a report path that has a folder in front', () => {
   assert.deepEqual([...coveredLines(prefixed, 'src/a.ts')].sort((x, y) => x - y), [2, 7]);
 });
 
+test('coveredLines does not match a shorter report path for a file in a folder', () => {
+  const root = lcov.replace('SF:src/a.ts', 'SF:a.ts');
+  assert.deepEqual([...coveredLines(root, 'src/a.ts')], []);
+  assert.deepEqual([...coveredLines(root.replace('SF:a.ts', 'SF:data.ts'), 'lib/data.ts')], []);
+});
+
 test('coveredLines is empty for a file the report does not name', () => {
   assert.deepEqual([...coveredLines(lcov, 'src/c.ts')], []);
 });

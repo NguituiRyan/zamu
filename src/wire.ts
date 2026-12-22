@@ -17,6 +17,8 @@ import { createSonar, type SonarFetch, type SonarResponse } from './sonar.ts';
 import { createWorkspace } from './workspace.ts';
 
 export const GIT_TIMEOUT_MS = 10 * 60_000;
+// An install (npm ci and the like) gets its own, longer limit than git's.
+export const INSTALL_TIMEOUT_MS = 45 * 60_000;
 export const CHECK_TIMEOUT_MS = 30 * 60_000;
 export const SONAR_TIMEOUT_MS = 60_000;
 export const GATE_TIMEOUT_MS = 45 * 60_000;
@@ -123,6 +125,24 @@ export async function installKey(dir: string, install: string[][]): Promise<stri
   return createHash('sha256').update(parts.join('\n')).digest('hex');
 }
 
+async function installOnce(exec: Exec, dir: string, install: string[][]): Promise<void> {
+  for (const command of install) {
+    const result = await exec(command, { cwd: dir, timeoutMs: INSTALL_TIMEOUT_MS });
+    if (result.code !== 0 || result.timedOut) throw new Error(failureReason(command, result));
+  }
+}
+
+// An install that fails or times out is tried once more; the one line says why it is tried again.
+async function installWithRetry(exec: Exec, dir: string, install: string[][], say?: (line: string) => void): Promise<void> {
+  try {
+    await installOnce(exec, dir, install);
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0];
+    say?.(`install failed, trying once more: ${reason}`);
+    await installOnce(exec, dir, install);
+  }
+}
+
 // Installs the dependencies, unless the marker holds this install key and node_modules is still there.
 export async function prepareWorkspace(
   workspace: { ensure: () => Promise<void> },
@@ -130,14 +150,12 @@ export async function prepareWorkspace(
   dir: string,
   install: string[][],
   marker?: string,
+  say?: (line: string) => void,
 ): Promise<void> {
   await workspace.ensure();
   const key = await installKey(dir, install);
   if (marker !== undefined && (await readOrEmpty(marker)) === key && (await exists(join(dir, 'node_modules')))) return;
-  for (const command of install) {
-    const result = await exec(command, { cwd: dir });
-    if (result.code !== 0 || result.timedOut) throw new Error(failureReason(command, result));
-  }
+  await installWithRetry(exec, dir, install, say);
   if (marker !== undefined) {
     await mkdir(dirname(marker), { recursive: true });
     await writeFile(marker, key);
@@ -210,6 +228,7 @@ export function wireShift(input: WireInput): Wired {
     fundi,
     runChecks: checksRunner(checks, dir, config.target.checks),
     coverage: config.target.tests ? coverageRunner(checks, dir, config.target.tests.coverage) : undefined,
+    readSource: (file) => readFile(join(dir, file), 'utf8'),
     discard: () => workspace.discard(),
     limits: config.limits,
     runtime: crew.runtime,
@@ -241,6 +260,6 @@ export function wireShift(input: WireInput): Wired {
   return {
     deps,
     prepare: () =>
-      prepareWorkspace(workspace, git, dir, config.target.install.map(splitCommand), resolve(cwd, '.zamu', 'install.hash')),
+      prepareWorkspace(workspace, git, dir, config.target.install.map(splitCommand), resolve(cwd, '.zamu', 'install.hash'), input.out),
   };
 }

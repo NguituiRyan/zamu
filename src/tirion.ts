@@ -334,7 +334,7 @@ async function startupRun(options: FundiOptions): Promise<StartupCheck> {
 }
 
 // Starts Tirion once with a one-word prompt in an empty folder, with the Fundi's arguments and environment.
-export async function checkTirion(options: StartupOptions): Promise<StartupCheck> {
+export async function checkTirion(options: StartupOptions, cleanup?: Cleanup): Promise<StartupCheck> {
   const root = await mkdtemp(join(tmpdir(), 'zamu-tirion-check-'));
   try {
     const dir = join(root, 'empty');
@@ -343,7 +343,26 @@ export async function checkTirion(options: StartupOptions): Promise<StartupCheck
   } catch (error) {
     return { ok: false, detail: error instanceof Error ? error.message : String(error) };
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await removeQuietly(root, cleanup);
+  }
+}
+
+// Deletes a temporary folder. Windows can hold a file for a moment, so a failed delete is retried, then the
+// folder is left behind. The cleanup never throws, so it can never change the check's result.
+export type Cleanup = (path: string) => Promise<void>;
+
+const CLEANUP_TRIES = 3;
+
+const removeTree: Cleanup = (path) => rm(path, { recursive: true, force: true });
+
+export async function removeQuietly(path: string, cleanup: Cleanup = removeTree): Promise<void> {
+  for (let attempt = 1; attempt <= CLEANUP_TRIES; attempt += 1) {
+    try {
+      await cleanup(path);
+      return;
+    } catch {
+      if (attempt < CLEANUP_TRIES) await new Promise((done) => setTimeout(done, 100 * attempt));
+    }
   }
 }
 

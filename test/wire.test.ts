@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Exec, ExecResult } from '../src/exec.ts';
-import { prepareWorkspace } from '../src/wire.ts';
+import { INSTALL_TIMEOUT_MS, prepareWorkspace } from '../src/wire.ts';
 
 const INSTALL = [['npm.cmd', 'ci']];
 
@@ -37,6 +37,43 @@ test('the install runs once, then is skipped while the lockfile and node_modules
     await prepareWorkspace(workspace, exec, dir, INSTALL, marker);
     await prepareWorkspace(workspace, exec, dir, INSTALL, marker);
     assert.deepEqual(calls, INSTALL);
+  });
+});
+
+test('an install gets its own 45 minute limit', async () => {
+  await withDir(async (dir) => {
+    const limits: (number | undefined)[] = [];
+    const exec = async (_command: string[], options: { timeoutMs?: number }): Promise<ExecResult> => {
+      limits.push(options.timeoutMs);
+      return { code: 0, stdout: '', stderr: '', timedOut: false };
+    };
+    await prepareWorkspace(workspace, exec, dir, INSTALL);
+    assert.deepEqual(limits, [INSTALL_TIMEOUT_MS]);
+    assert.equal(INSTALL_TIMEOUT_MS, 45 * 60_000);
+  });
+});
+
+test('a failed install is tried once more, with one line saying so', async () => {
+  await withDir(async (dir) => {
+    let calls = 0;
+    const exec = async (): Promise<ExecResult> => {
+      calls += 1;
+      return calls === 1
+        ? { code: 1, stdout: '', stderr: 'ENOSPC\nmore detail', timedOut: false }
+        : { code: 0, stdout: '', stderr: '', timedOut: false };
+    };
+    const lines: string[] = [];
+    await prepareWorkspace(workspace, exec, dir, INSTALL, undefined, (line) => lines.push(line));
+    assert.equal(calls, 2);
+    assert.equal(lines.length, 1);
+    assert.match(lines[0] ?? '', /^install failed, trying once more: npm\.cmd ci failed: ENOSPC$/);
+  });
+});
+
+test('an install that fails twice gives up with the reason', async () => {
+  await withDir(async (dir) => {
+    const exec = async (): Promise<ExecResult> => ({ code: 0, stdout: '', stderr: '', timedOut: true });
+    await assert.rejects(prepareWorkspace(workspace, exec, dir, INSTALL), /npm\.cmd ci timed out/);
   });
 });
 

@@ -22,6 +22,11 @@ test('isTestable applies include, exclude and hands-off patterns', () => {
   assert.equal(isTestable('docs/readme.md', config, tests), false);
 });
 
+test('testFileFor drops every slash at the end of the tests dir', () => {
+  assert.equal(testFileFor('src/a.ts', { ...tests, dir: 'tests///' }), 'tests/src-a.test.ts');
+  assert.equal(testFileFor('src/a.ts', { ...tests, dir: 'tests' }), 'tests/src-a.test.ts');
+});
+
 test('testFileFor gives each source file its own test file, from its whole path', () => {
   assert.equal(testFileFor('src/crew/plan.ts', tests), 'test/src-crew-plan.test.ts');
   assert.equal(

@@ -3,13 +3,22 @@ import type { Ledger } from './ledger.ts';
 // The title and body of the morning pull request. The body lists what landed and what was parked, each with its link.
 
 export function morningTitle(ledger: Ledger): string {
-  const landed = ledger.tickets.filter((ticket) => ticket.status === 'landed').length;
-  return `Night shift ${ledger.startedAt.slice(0, 10)}: ${landed} fixes`;
+  const landed = ledger.tickets.filter((ticket) => ticket.status === 'landed');
+  const testFiles = landed.filter((ticket) => ticket.kind === 'tests').length;
+  const fixes = landed.length - testFiles;
+  const tests = testFiles > 0 ? `, ${testFiles} test files` : '';
+  return `Night shift ${ledger.startedAt.slice(0, 10)}: ${fixes} fixes${tests}`;
+}
+
+// A landed tests ticket names the lines it tested; any other names its rule.
+function landedWhat(ticket: Ledger['tickets'][number]): string {
+  if (ticket.kind !== 'tests') return ticket.ruleName ?? ticket.rule;
+  return `+${ticket.untested?.covered ?? 0} lines tested in ${ticket.file}`;
 }
 
 function landedLine(ticket: Ledger['tickets'][number]): string {
   const link = ticket.prUrl ? ` (${ticket.prUrl})` : ' (no pull request)';
-  return `- ${ticket.id}: ${ticket.ruleName ?? ticket.rule} in ${ticket.file}${link}`;
+  return `- ${ticket.id}: ${landedWhat(ticket)} in ${ticket.file}${link}`;
 }
 
 function parkedLine(ticket: Ledger['tickets'][number]): string {

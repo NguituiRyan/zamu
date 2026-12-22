@@ -83,6 +83,46 @@ test('loadConfig reports every problem in one error', async () => {
   });
 });
 
+test('loadConfig reads every target.tests key the file sets', async () => {
+  const tests = {
+    dir: 'test',
+    include: ['src/**/*.ts'],
+    exclude: ['src/cli.ts'],
+    minUncovered: 4,
+    maxLines: 100,
+    coverage: ['npm.cmd', 'run', 'coverage'],
+    example: 'test/covered.test.ts',
+  };
+  await withConfigFile(JSON.stringify({ ...MINIMAL, target: { repo: 'owner/zamu', tests } }), async (path) => {
+    assert.deepEqual((await loadConfig(path, {})).target.tests, tests);
+  });
+});
+
+test('loadConfig fills the target.tests defaults', async () => {
+  await withConfigFile(JSON.stringify({ ...MINIMAL, target: { repo: 'owner/zamu', tests: { dir: 'test' } } }), async (path) => {
+    assert.deepEqual((await loadConfig(path, {})).target.tests, {
+      dir: 'test',
+      include: [],
+      exclude: [],
+      minUncovered: 8,
+      maxLines: 250,
+      coverage: [],
+    });
+  });
+});
+
+test('loadConfig rejects an unknown target.tests key and a wrong-type value', async () => {
+  const broken = { ...MINIMAL, target: { repo: 'owner/zamu', tests: { dir: 'test', bogus: 1, minUncovered: 'many' } } };
+  await withConfigFile(JSON.stringify(broken), async (path) => {
+    await assert.rejects(loadConfig(path, {}), (error: unknown) => {
+      const message = (error as Error).message;
+      assert.ok(message.includes('target.tests.bogus is not a known setting'), message);
+      assert.ok(message.includes('target.tests.minUncovered must be a positive whole number'), message);
+      return true;
+    });
+  });
+});
+
 test('loadConfig refuses a file that holds a secret from the environment', async () => {
   const leaky = { ...MINIMAL, target: { repo: 'owner/zamu', workspace: 'sq-secret-123' } };
   await withConfigFile(JSON.stringify(leaky), async (path) => {

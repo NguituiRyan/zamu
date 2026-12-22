@@ -83,11 +83,17 @@ function head(facts: Facts): string {
   ].join('');
 }
 
+// The third figure: lines newly tested when there are tests tickets, otherwise minutes of debt removed.
+function thirdCell(facts: Facts): [string, string] {
+  if (facts.testFilesLanded > 0) return ['Lines newly tested', String(facts.linesNewlyTested)];
+  return ['Minutes of debt removed', String(facts.debtRemovedMinutes)];
+}
+
 function hero(facts: Facts): string {
   const cells: [string, string][] = [
     ['Hours on shift', String(facts.hoursOnShift)],
     ['Tickets landed', String(facts.ticketsLanded)],
-    ['Minutes of debt removed', String(facts.debtRemovedMinutes)],
+    thirdCell(facts),
     ['Dollars spent', usd(facts.costUsd)],
   ];
   const items = cells.map(

@@ -20,7 +20,8 @@ export function testFileFor(file: string, tests: TestsConfig): string {
   const path = normalisePath(file);
   const ext = extname(path);
   const stem = path.slice(0, path.length - ext.length).replace(/[[\]()@]/g, '').replace(/\//g, '-');
-  const dir = normalisePath(tests.dir).replace(/\/+$/, '');
+  let dir = normalisePath(tests.dir);
+  while (dir.endsWith('/')) dir = dir.slice(0, -1);
   return `${dir}/${stem}.test${ext}`;
 }
 

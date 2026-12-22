@@ -57,6 +57,8 @@ export interface AttemptDeps {
   runChecks: () => Promise<{ ok: boolean; reason?: string }>;
   // For a tests ticket, after the checks: runs the target's coverage command and reads its report.
   coverage?: () => Promise<CoverageRun>;
+  // Reads a file of the working copy, so the Inspector can see the source of a tests ticket.
+  readSource?: (file: string) => Promise<string>;
   // Drops the working copy's uncommitted changes, used when Tirion says the code itself is wrong.
   discard?: () => Promise<void>;
   limits: ScopeLimits;
@@ -254,6 +256,21 @@ async function coverageOf(ticket: Ticket, deps: AttemptDeps): Promise<CoverageCh
   return { ok: judged.ok, reason: judged.reason, covered: judged.covered, total };
 }
 
+const SOURCE_CHARS = 20_000;
+
+// What the Inspector needs to judge a tests ticket: its kind, its untested line numbers and the source file's text.
+export function testsEvidence(ticket: Ticket, source: string): string {
+  if (ticket.kind !== 'tests' || !ticket.untested) return '';
+  const lines = ticket.untested.lines.join(', ');
+  return `\n\nKind: tests\nUntested line numbers of ${ticket.file}: ${lines}\nSource of ${ticket.file}:\n${source.slice(0, SOURCE_CHARS)}`;
+}
+
+async function checkBrief(ticket: Ticket, deps: AttemptDeps, changes: readonly { path: string }[], diff: string): Promise<string> {
+  const files = changes.map((change) => change.path).join('\n');
+  const source = ticket.kind === 'tests' && deps.readSource ? await deps.readSource(ticket.file).catch(() => '') : '';
+  return `Checks: passed.\nChanged files:\n${files}\n\nDiff:\n${diff}${testsEvidence(ticket, source)}`;
+}
+
 function checkTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
   return tool({
     name: 'check',
@@ -272,8 +289,7 @@ function checkTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
       }
       const sha = await deps.workspace.commit(commitMessage(ticket));
       say('check', coverage === undefined ? 'checks passed' : `checks passed, ${coverage.covered} of ${coverage.total} untested lines are now tested`);
-      const files = changes.map((change) => change.path).join('\n');
-      const brief = `Checks: passed.\nChanged files:\n${files}\n\nDiff:\n${diff}`;
+      const brief = await checkBrief(ticket, deps, changes, diff);
       return { ok: true, reason: '', sha, brief, ...(coverage === undefined ? {} : { covered: coverage.covered }) };
     },
   });

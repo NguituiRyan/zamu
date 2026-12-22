@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Ticket } from '../src/ledger.ts';
-import { INTERRUPTED_NOTE, buildTask, createFundi, type FundiConfig } from '../src/tirion.ts';
+import { INTERRUPTED_NOTE, buildTask, createFundi, removeQuietly, type FundiConfig } from '../src/tirion.ts';
 
 // Plays the part of Tirion: records its arguments, standard input and environment, then
 // behaves as the working copy's mode.txt says.
@@ -104,6 +104,25 @@ async function logOf(fixture: Fixture, session: string): Promise<Record<string, 
   const file = join(fixture.root, 'runs', 'fundi', `${session}.result.json.log.json`);
   return JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
 }
+
+test('a cleanup that always fails is tried three times and never throws', async () => {
+  let tries = 0;
+  const alwaysBusy = async (): Promise<void> => {
+    tries += 1;
+    throw new Error('EBUSY: resource busy or locked');
+  };
+  await assert.doesNotReject(removeQuietly('C:/tmp/zamu-tirion-check-x', alwaysBusy));
+  assert.equal(tries, 3);
+});
+
+test('a cleanup that fails once and then works stops at the second try', async () => {
+  let tries = 0;
+  await removeQuietly('x', async () => {
+    tries += 1;
+    if (tries === 1) throw new Error('EBUSY');
+  });
+  assert.equal(tries, 2);
+});
 
 test('buildTask names the file, each issue with its line, message and rule, the hint and the limits', () => {
   const task = buildTask(TICKET, 'tests were deleted', ['keep diffs small']);

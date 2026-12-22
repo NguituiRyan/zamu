@@ -42,6 +42,8 @@ export interface ParkedRow {
   reason: string;
   prUrl?: string;
   issues: string[];
+  // Tirion found the code itself wrong; such parks are listed first.
+  found: boolean;
 }
 
 export interface SentBack {
@@ -81,6 +83,11 @@ export type Facts = {
   debtBeforeMinutes: number;
   debtAfterMinutes: number;
   debtRemovedMinutes: number;
+  // Lines the landed tests tickets now show as run, and coverage in percent at the start and now.
+  linesNewlyTested: number;
+  testFilesLanded: number;
+  coverageBeforePct?: number;
+  coverageAfterPct?: number;
   costUsd: number;
   restarts: Restart[];
   repeatedSteps: number;
@@ -235,18 +242,40 @@ function buildBook(ledger: Ledger, events: readonly ShiftEvent[]): BookLine[] {
   return lines.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
-function landedRow(ticket: Ticket): LandedRow {
-  return { id: ticket.id, file: ticket.file, rule: ticketName(ticket), prUrl: ticket.prUrl, sonar: sonarResult(ticket), costUsd: ticket.costUsd };
+// A tests ticket names the lines it tested instead of a rule.
+function ruleOf(ticket: Ticket): string {
+  if (ticket.kind !== 'tests') return ticketName(ticket);
+  return `+${ticket.untested?.covered ?? 0} lines tested in ${ticket.file}`;
 }
 
-function parkedRow(ticket: Ticket): ParkedRow {
+function landedRow(ticket: Ticket): LandedRow {
+  return { id: ticket.id, file: ticket.file, rule: ruleOf(ticket), prUrl: ticket.prUrl, sonar: sonarResult(ticket), costUsd: ticket.costUsd };
+}
+
+function parkedRow(ticket: Ticket, found: boolean): ParkedRow {
   return {
     id: ticket.id,
     file: ticket.file,
     reason: ticket.outcome ?? 'no reason was recorded',
     prUrl: ticket.prUrl,
     issues: ticket.issues.map((issue) => issue.message),
+    found,
   };
+}
+
+// Tirion's FOUND answers are logged against their ticket by the fix step.
+const FOUND_EVENT = /Tirion found a problem in the code: /;
+
+function foundTickets(events: readonly ShiftEvent[]): Set<string> {
+  return new Set(events.filter((event) => event.ticket !== undefined && FOUND_EVENT.test(event.text)).map((event) => event.ticket ?? ''));
+}
+
+// The parked rows, with the FOUND ones first; the sort keeps the rest in ledger order.
+function parkedRows(parked: readonly Ticket[], events: readonly ShiftEvent[]): ParkedRow[] {
+  const found = foundTickets(events);
+  return parked
+    .map((ticket) => parkedRow(ticket, found.has(ticket.id)))
+    .sort((a, b) => Number(b.found) - Number(a.found));
 }
 
 // Every figure is computed here; the clerk only words them.
@@ -257,6 +286,7 @@ export function buildFacts(input: FactsInput): Facts {
   const landed = ledger.tickets.filter((ticket) => ticket.status === 'landed');
   const parked = ledger.tickets.filter((ticket) => ticket.status === 'parked');
   const attempted = landed.length + parked.length;
+  const testLanded = landed.filter((ticket) => ticket.kind === 'tests');
   const firstAttemptLanded = landed.filter((ticket) => ticket.attempt === 1).length;
   const debtBefore = ledger.baseline?.debtMinutes ?? 0;
   const debtAfter = ledger.latest?.debtMinutes ?? debtBefore;
@@ -279,11 +309,15 @@ export function buildFacts(input: FactsInput): Facts {
     debtBeforeMinutes: debtBefore,
     debtAfterMinutes: debtAfter,
     debtRemovedMinutes: debtBefore - debtAfter,
+    linesNewlyTested: testLanded.reduce((sum, ticket) => sum + (ticket.untested?.covered ?? 0), 0),
+    testFilesLanded: testLanded.length,
+    coverageBeforePct: ledger.baseline?.coverage,
+    coverageAfterPct: ledger.latest?.coverage ?? ledger.baseline?.coverage,
     costUsd: ledger.costUsd,
     restarts,
     repeatedSteps: repeatedSteps(events),
     landed: landed.map(landedRow),
-    parked: parked.map(parkedRow),
+    parked: parkedRows(parked, events),
     sentBack: sentBackOf(events),
     waits: events.filter(isWait).map((event) => event.text),
     book: buildBook(ledger, events),

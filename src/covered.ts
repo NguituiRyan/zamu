@@ -10,7 +10,7 @@ export interface CoverageJudgement {
 // Two paths name the same file when one is the other with a folder in front, cut at a / boundary.
 function samePath(report: string, file: string): boolean {
   if (report === file) return true;
-  return report.endsWith(`/${file}`) || file.endsWith(`/${report}`);
+  return report.endsWith(`/${file}`);
 }
 
 // Reads an lcov report and returns the lines of one source file with a hit count above 0.

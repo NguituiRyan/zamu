@@ -58,8 +58,19 @@ export function figures(facts: Facts): [string, string][] {
     ['First-attempt success', `${facts.firstAttemptRate}% (${facts.firstAttemptLanded} of ${facts.attemptedTickets} finished tickets)`],
     ['Open issues before and after', `${facts.issuesBefore}, ${facts.issuesAfter}`],
     ['Debt in minutes before, after and removed', `${facts.debtBeforeMinutes}, ${facts.debtAfterMinutes}, ${facts.debtRemovedMinutes}`],
+    ...coverageRows(facts),
     ['Restarts', String(facts.restarts.length)],
     ['Finished steps repeated after a restart', String(facts.repeatedSteps)],
     ['Spend', usd(facts.costUsd)],
   ];
+}
+
+// The lines the tests tickets newly tested, and coverage in percent at the start and now, when known.
+function coverageRows(facts: Facts): [string, string][] {
+  const rows: [string, string][] = [];
+  if (facts.testFilesLanded > 0) rows.push(['Lines newly tested', String(facts.linesNewlyTested)]);
+  if (facts.coverageBeforePct !== undefined) {
+    rows.push(['Coverage in percent, at the start and now', `${facts.coverageBeforePct}%, ${facts.coverageAfterPct ?? facts.coverageBeforePct}%`]);
+  }
+  return rows;
 }

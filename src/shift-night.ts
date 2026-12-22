@@ -30,10 +30,10 @@ export function nightIdFor(startedAt: Date): string {
 }
 
 // The SonarQube figures now; undefined when SonarQube cannot be read, so the night still starts.
-async function readBaseline(deps: ShiftDeps): Promise<{ issues: number; debtMinutes: number } | undefined> {
+async function readBaseline(deps: ShiftDeps): Promise<{ issues: number; debtMinutes: number; coverage: number } | undefined> {
   try {
     const totals = await deps.sonar.totals();
-    return { issues: totals.issues, debtMinutes: totals.debtMinutes };
+    return { issues: totals.issues, debtMinutes: totals.debtMinutes, coverage: totals.coverage };
   } catch {
     return undefined;
   }

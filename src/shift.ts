@@ -171,7 +171,7 @@ async function refreshLatest(run: ShiftRun): Promise<void> {
   try {
     const totals = await run.deps.sonar.totals();
     await run.store.update((draft) => {
-      draft.latest = { issues: totals.issues, debtMinutes: totals.debtMinutes };
+      draft.latest = { issues: totals.issues, debtMinutes: totals.debtMinutes, coverage: totals.coverage };
     });
   } catch (error) {
     await run.log.write('system', `SonarQube totals not read at the end; the last known figures stand: ${messageOf(error)}`);
