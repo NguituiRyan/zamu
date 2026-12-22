@@ -29,13 +29,22 @@ export function nightIdFor(startedAt: Date): string {
   return `night-${startedAt.toISOString().replace(/[:.]/g, '-')}`;
 }
 
+// The SonarQube figures now; undefined when SonarQube cannot be read, so the night still starts.
+async function readBaseline(deps: ShiftDeps): Promise<{ issues: number; debtMinutes: number } | undefined> {
+  try {
+    const totals = await deps.sonar.totals();
+    return { issues: totals.issues, debtMinutes: totals.debtMinutes };
+  } catch {
+    return undefined;
+  }
+}
+
 // Starts a night with the Sonar baseline on record.
 export async function createNight(deps: ShiftDeps, config: ZamuConfig, startedAt: Date): Promise<Night> {
   const nightId = deps.nightId ?? nightIdFor(startedAt);
   const dir = join(deps.runsDir, nightId);
   await mkdir(dir, { recursive: true });
-  const totals = await deps.sonar.totals();
-  const baseline = { issues: totals.issues, debtMinutes: totals.debtMinutes };
+  const baseline = await readBaseline(deps);
   const endsAt = new Date(startedAt.getTime() + config.shift.hours * 3_600_000).toISOString();
   const store = await createLedger(dir, {
     nightId,

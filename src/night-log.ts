@@ -1,3 +1,4 @@
+import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { appendLine } from './files.ts';
 import { oneLine } from './text.ts';
@@ -41,13 +42,25 @@ function redactDeep(value: unknown, hide: (text: string) => string): unknown {
   return value;
 }
 
+// A kill can cut the last line of a log short. Starting a new line first keeps the next event on its own line.
+async function startOnNewLine(path: string): Promise<void> {
+  const text = await readFile(path, 'utf8').catch(() => '');
+  if (text !== '' && !text.endsWith('\n')) await appendFile(path, '\n', 'utf8');
+}
+
 export function createNightLog({ dir, clock = () => new Date(), echo, secrets = [] }: NightLogOptions): NightLog {
   const textPath = join(dir, 'night-shift.log');
   const jsonPath = join(dir, 'events.jsonl');
   const hide = (text: string): string =>
     secrets.reduce((current, secret) => (secret === '' ? current : current.split(secret).join('[hidden]')), text);
+  let started = false;
   return {
     async write(who, text, data = {}) {
+      if (!started) {
+        await startOnNewLine(textPath);
+        await startOnNewLine(jsonPath);
+        started = true;
+      }
       const at = formatLocalTime(clock());
       const message = oneLine(text);
       const line = hide(`${at} | ${who.padEnd(9)} | ${message}`);

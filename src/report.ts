@@ -91,6 +91,10 @@ export type Facts = {
   book: BookLine[];
   nightPrUrl: string;
   sonarUrl: string;
+  // The morning pull request, when one was opened.
+  morningPr?: { number: number; url: string };
+  // When the spending cap was reached, if it was.
+  capReachedAt?: string;
 };
 
 export type ClerkWriter = (facts: Facts) => Promise<ClerkAnswer>;
@@ -285,6 +289,8 @@ export function buildFacts(input: FactsInput): Facts {
     book: buildBook(ledger, events),
     nightPrUrl: `https://github.com/${repo}/pulls?q=${encodeURIComponent(`is:pr is:open head:${nightBranch}`)}`,
     sonarUrl,
+    morningPr: ledger.morningPullRequest,
+    capReachedAt: ledger.capReachedAt,
   };
 }
 
@@ -323,13 +329,22 @@ export async function writeReport({ facts, clerk, dir }: WriteReportInput): Prom
   return opening;
 }
 
-// Reads events.jsonl, one JSON object per line. A night with no events file has none.
+// Reads events.jsonl, one JSON object per line. A night with no events file has none. A line that is not
+// whole JSON (a kill cut it short) is skipped, so one bad line never stops the report.
 export async function readEvents(dir: string): Promise<ShiftEvent[]> {
   const raw = await readFile(join(dir, 'events.jsonl'), 'utf8').catch(() => '');
   return raw
     .split('\n')
     .filter((line) => line.trim() !== '')
-    .map((line) => JSON.parse(line) as ShiftEvent);
+    .flatMap(parseEventLine);
+}
+
+function parseEventLine(line: string): ShiftEvent[] {
+  try {
+    return [JSON.parse(line) as ShiftEvent];
+  } catch {
+    return [];
+  }
 }
 
 // The newest night in runs/ by its start time, whether or not it finished.

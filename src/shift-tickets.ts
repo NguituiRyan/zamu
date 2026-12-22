@@ -3,14 +3,18 @@ import type { GitHub } from './github.ts';
 import type { Lessons } from './lessons.ts';
 import type { LedgerStore, Ticket, TicketStatus } from './ledger.ts';
 import type { NightLog } from './night-log.ts';
-import { isRefusal } from './refusal.ts';
+import { isModelWait, isRefusal } from './refusal.ts';
 import { endRefusal, waitForRefusal, type RefusalWait } from './shift-refusal.ts';
 import { join } from 'node:path';
 
 export const NETWORK_FAILURES_BEFORE_WAIT = 3;
 export const NETWORK_WAIT_MS = 5 * 60_000;
 
-const NETWORK_ERROR = /network|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|fetch failed|socket hang up|unreachable/i;
+// What git, gh and Node print when a connection drops.
+const NETWORK_ERROR =
+  /network|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|fetch failed|socket hang up|unreachable|Could not resolve host|error connecting to|Connection was reset|Failed to connect to|TLS connection|HTTP (?:502|503|504)/i;
+// A git or gh command that timed out. A check of the target that times out is not a network failure.
+const GIT_OR_GH_TIMEOUT = /\b(?:git|gh)\b[^\n]*timed out/i;
 
 export interface TicketContext {
   store: LedgerStore;
@@ -41,8 +45,9 @@ export function checkpointPath(dir: string, ticket: Ticket, attempt: number): st
   return join(dir, 'checkpoints', `${ticket.id}-${attempt}.json`);
 }
 
-function isNetworkError(reason: string): boolean {
-  return NETWORK_ERROR.test(reason);
+export function isNetworkError(reason: string): boolean {
+  if (/checks failed/i.test(reason)) return false;
+  return NETWORK_ERROR.test(reason) || GIT_OR_GH_TIMEOUT.test(reason);
 }
 
 async function editTicket(ctx: TicketContext, id: string, change: (ticket: Ticket) => void): Promise<Ticket> {
@@ -83,6 +88,16 @@ async function notifyPark(github: GitHub, ticket: Ticket, reason: string): Promi
   await github.comment(pr.number, `Parked: ${reason}`);
 }
 
+// A courtesy (a note on the pull request, a lesson for later) never changes a ticket's outcome: a failure is one log line.
+async function courtesy(ctx: TicketContext, what: string, work: () => Promise<unknown> | undefined): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    await ctx.log.write('system', `could not ${what}; the ticket keeps its status: ${reason}`);
+  }
+}
+
 async function finish(
   ctx: TicketContext,
   ticket: Ticket,
@@ -99,8 +114,10 @@ async function finish(
     item.outcome = reason;
     item.finishedAt = now;
   });
-  if (notify) await notifyPark(ctx.attemptDeps.github, ticket, reason);
-  await ctx.lessons?.remember({ rule: ticket.rule, outcome: status, note: reason, repo: ctx.repo });
+  if (notify) await courtesy(ctx, 'tell the pull request', () => notifyPark(ctx.attemptDeps.github, ticket, reason));
+  await courtesy(ctx, 'remember the lesson', () =>
+    ctx.lessons?.remember({ rule: ticket.rule, outcome: status, note: reason, repo: ctx.repo }),
+  );
   await ctx.log.write('crew', `${ticket.id} ${status}: ${reason}`);
 }
 
@@ -140,7 +157,7 @@ async function afterResult(ctx: TicketContext, ticket: Ticket, result: AttemptRe
 
 async function afterFailure(ctx: TicketContext, ticket: Ticket, error: unknown, cost: number): Promise<void> {
   const reason = error instanceof Error ? error.message : String(error);
-  if (isRefusal(reason)) {
+  if (isRefusal(reason) || isModelWait(error)) {
     // A refusal is not a failed attempt: the ticket stays working and no attempt is used up.
     const book = recordAttempt(ctx, cost);
     await editTicket(ctx, ticket.id, book);

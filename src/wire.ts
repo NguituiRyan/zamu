@@ -8,6 +8,7 @@ import type { AttemptDeps } from './crew/ticket-workflow.ts';
 import { createGitHub } from './github.ts';
 import { run as runProcess, type Exec, type ExecResult } from './exec.ts';
 import { DEFAULT_LESSONS_PATH, createLessons } from './lessons.ts';
+import { morningBody, morningTitle } from './morning.ts';
 import { reportNight, targetOf } from './report.ts';
 import { createFundi } from './tirion.ts';
 import { processAlive } from './shift-lock.ts';
@@ -23,7 +24,7 @@ export const GATE_POLL_MS = 30_000;
 export const DIFF_CHARS = 60_000;
 
 export type Clock = () => Date;
-export type Sleep = (ms: number) => Promise<void>;
+export type Sleep = (ms: number, signal?: AbortSignal) => Promise<void>;
 
 export interface WireInput {
   config: ZamuConfig;
@@ -137,8 +138,21 @@ function nonEmpty(value: string | undefined): value is string {
   return value !== undefined && value !== '';
 }
 
-function sleepFor(ms: number): Promise<void> {
-  return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
+// Resolves after ms, or at once when the signal aborts, so a stop never waits out a patrol or refusal wait.
+function sleepFor(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolveSleep) => {
+    if (signal?.aborted) {
+      resolveSleep();
+      return;
+    }
+    const timer = setTimeout(done, ms);
+    function done(): void {
+      signal?.removeEventListener('abort', done);
+      clearTimeout(timer);
+      resolveSleep();
+    }
+    signal?.addEventListener('abort', done, { once: true });
+  });
 }
 
 // Builds every real module the shift needs, with the timeouts and paths the program uses. One crew
@@ -200,6 +214,7 @@ export function wireShift(input: WireInput): Wired {
       await reportNight(dir, ledger, targetOf(config), (facts) => crew.clerk(facts));
     },
     lessons: createLessons(resolve(cwd, DEFAULT_LESSONS_PATH)),
+    morning: (ledger) => github.morning({ title: morningTitle(ledger), body: morningBody(ledger) }),
     stop: input.stop,
     echo: input.out,
     secrets: [env.ANTHROPIC_API_KEY, env.SONAR_TOKEN].filter(nonEmpty),

@@ -124,6 +124,7 @@ function harness(dir: string, options: HarnessOptions) {
         push: async () => {},
       },
       github: {
+        morning: async () => undefined,
         ensurePullRequest: async (input) => {
           const existing = state.prs.get(input.branch);
           if (existing) return existing;

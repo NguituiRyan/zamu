@@ -38,11 +38,22 @@ function parkedLine(row: ParkedRow): string {
   return `- ${md(row.id)} in ${md(row.file)} was parked: ${md(row.reason)}.${issues} ${pr}.`;
 }
 
+function acceptLine(facts: Facts): string {
+  if (facts.morningPr !== undefined) {
+    const pull = link(`#${facts.morningPr.number}`, facts.morningPr.url);
+    return `- Accept the morning pull request ${pull}: it merges the night branch (${md(facts.nightBranch)}) into the default branch. Zamu never merges it.`;
+  }
+  if (facts.landed.length > 0) {
+    return `- Accept the night branch (${md(facts.nightBranch)}) pull request: ${link('open the pull requests from it', facts.nightPrUrl)}.`;
+  }
+  return '- No ticket landed, so there is no pull request to accept.';
+}
+
 function needsYou(facts: Facts): string[] {
-  const lines =
-    facts.landed.length > 0
-      ? [`- Accept the night branch (${md(facts.nightBranch)}) pull request: ${link('open the pull requests from it', facts.nightPrUrl)}.`]
-      : ['- No ticket landed, so there is no pull request to accept.'];
+  const lines = [acceptLine(facts)];
+  if (facts.capReachedAt !== undefined) {
+    lines.push(`- The spending cap was reached at ${md(facts.capReachedAt)}, so no more tickets were started.`);
+  }
   for (const row of facts.parked) lines.push(parkedLine(row));
   if (facts.parked.length === 0) lines.push('- Nothing is parked.');
   return ['## Needs you', '', ...lines, ''];

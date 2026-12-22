@@ -80,6 +80,7 @@ function nightDeps(dir: string) {
         comment: async () => {},
         label: async () => {},
         find: async (branch) => state.prs.get(branch),
+        morning: async () => undefined,
       },
       sonar: { waitForGate: async () => OK_GATE },
       fundi: {

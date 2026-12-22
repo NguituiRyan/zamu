@@ -1,6 +1,6 @@
 import { planNight } from './crew/plan.ts';
 import type { Ticket } from './ledger.ts';
-import { isRefusal } from './refusal.ts';
+import { isModelWait, isRefusal } from './refusal.ts';
 import { waitForRefusal } from './shift-refusal.ts';
 import { stopping, type ShiftRun } from './shift-run.ts';
 import type { SonarIssue } from './sonar.ts';
@@ -27,7 +27,7 @@ async function plan(run: ShiftRun, issues: readonly SonarIssue[]): Promise<Plan 
       return { tickets, fallbacks };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (!isRefusal(message)) throw error;
+      if (!isRefusal(message) && !isModelWait(error)) throw error;
       if (stopping(run)) return undefined;
       await waitForRefusal(run.refusal, message);
     }

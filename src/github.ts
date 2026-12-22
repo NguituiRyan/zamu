@@ -28,6 +28,8 @@ export interface GitHub {
   label(number: number, name: string): Promise<void>;
   /** The pull request for a branch that is open or merged, if there is one. */
   find(branch: string): Promise<PullRequest | undefined>;
+  /** The one morning pull request from the night branch into the default branch; undefined when the night branch is not ahead. */
+  morning(input: { title: string; body: string }): Promise<PullRequest | undefined>;
 }
 
 interface RawPullRequest {
@@ -75,14 +77,14 @@ export function createGitHub(options: GitHubOptions): GitHub {
     return JSON.parse(json) as PullRequestView;
   }
 
-  async function createPullRequest({ branch, title, body }: PullRequestInput): Promise<PullRequest> {
+  async function createPullRequest({ branch, title, body }: PullRequestInput, base = nightBranch): Promise<PullRequest> {
     const out = await gh([
       'pr',
       'create',
       '--repo',
       repo,
       '--base',
-      nightBranch,
+      base,
       '--head',
       branch,
       '--title',
@@ -173,5 +175,24 @@ export function createGitHub(options: GitHubOptions): GitHub {
     return existing ? { number: existing.number, url: existing.url, state: existing.state } : undefined;
   }
 
-  return { ensurePullRequest, find, merge, comment, label };
+  // The morning pull request is reused while open. Zamu never merges it: a person does, so merge refuses it.
+  async function morning({ title, body }: { title: string; body: string }): Promise<PullRequest | undefined> {
+    const view = JSON.parse(await gh(['repo', 'view', '--repo', repo, '--json', 'defaultBranchRef'])) as {
+      defaultBranchRef: { name: string };
+    };
+    const base = view.defaultBranchRef.name;
+    const ahead = Number((await gh(['api', `repos/${repo}/compare/${base}...${nightBranch}`, '--jq', '.ahead_by'])).trim());
+    if (!(ahead > 0)) return undefined;
+    const open = JSON.parse(
+      await gh(['pr', 'list', '--repo', repo, '--head', nightBranch, '--base', base, '--state', 'open', '--limit', '100', '--json', 'number,url,state']),
+    ) as RawPullRequest[];
+    const existing = open[0];
+    if (existing !== undefined) {
+      await gh(['pr', 'edit', String(existing.number), '--repo', repo, '--title', title, '--body', body]);
+      return { number: existing.number, url: existing.url, state: existing.state };
+    }
+    return createPullRequest({ branch: nightBranch, title, body }, base);
+  }
+
+  return { ensurePullRequest, find, merge, comment, label, morning };
 }

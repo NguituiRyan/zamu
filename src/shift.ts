@@ -1,5 +1,4 @@
 import type { ZamuConfig } from './config.ts';
-import type { Ledger } from './ledger.ts';
 import { createNightLog, type NightLog } from './night-log.ts';
 import { patrol } from './shift-patrol.ts';
 import { acquireLock, releaseLock } from './shift-lock.ts';
@@ -16,6 +15,8 @@ export interface RunShiftOptions {
   deps: ShiftDeps;
   // Picks up the newest night that did not finish; false always starts a new night.
   resume?: boolean;
+  // Makes the working copy ready. It runs under the shift lock, so a second start cannot disturb the first.
+  prepare?: () => Promise<void>;
 }
 
 export interface ShiftResult {
@@ -29,9 +30,10 @@ type Exit = { kind: 'stopped' } | { kind: 'ended'; reason: string };
 // Runs one shift under the lock: resumes or starts the night, works its tickets, patrols when
 // nothing is left, and writes the report when the shift ends.
 export async function runShift(options: RunShiftOptions): Promise<ShiftResult> {
-  const { config, deps, resume = true } = options;
+  const { config, deps, resume = true, prepare } = options;
   await acquireLock(deps.lockPath, { pid: deps.pid, startedAt: deps.clock().toISOString(), isAlive: deps.isAlive });
   try {
+    await prepare?.();
     return await runLocked(config, deps, resume);
   } finally {
     await releaseLock(deps.lockPath, deps.pid);
@@ -63,6 +65,7 @@ function buildRun(config: ZamuConfig, deps: ShiftDeps, night: Night, log: NightL
   const refusal = createRefusalWait({
     clock: deps.clock,
     sleep: deps.sleep,
+    stop: control.signal,
     log,
     totalMs: (store.ledger().refusals?.minutes ?? 0) * 60_000,
     onWait: async (totalMs, reason) => {
@@ -105,14 +108,34 @@ function stopOnSignals(run: ShiftRun): () => void {
 async function startNight(run: ShiftRun): Promise<void> {
   const ledger = run.store.ledger();
   await run.log.write('system', `night ${ledger.nightId} starts; the shift ends at ${ledger.endsAt}`);
-  await planAndRecord(run, await run.deps.sonar.openIssues());
+  if (ledger.baseline === undefined) await run.log.write('system', 'SonarQube was not read at the start; the report shows what it can');
+  await planFirst(run);
+}
+
+// The first plan. A SonarQube or planning error is logged and the patrol tries again; nothing is marked seen.
+async function planFirst(run: ShiftRun): Promise<void> {
+  try {
+    await planAndRecord(run, await run.deps.sonar.openIssues());
+  } catch (error) {
+    await run.log.write('system', `planning failed; the patrol tries again in ${run.config.shift.patrolMinutes} minutes: ${messageOf(error)}`);
+  }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 async function work(run: ShiftRun): Promise<Exit> {
+  let capped = false;
   for (;;) {
     if (stopping(run)) return { kind: 'stopped' };
     if (ended(run)) return { kind: 'ended', reason: 'the shift time ran out' };
-    if (capReached(run)) return { kind: 'ended', reason: `the spending cap of $${run.config.shift.maxUsd} was reached` };
+    if (capReached(run)) {
+      if (!capped) await noteCap(run);
+      capped = true;
+      await patrol(run, { plan: false });
+      continue;
+    }
     const ticket = run.store.nextTicket();
     if (ticket === undefined) {
       await patrol(run);
@@ -122,12 +145,53 @@ async function work(run: ShiftRun): Promise<Exit> {
   }
 }
 
+// Logs the cap once and records when it was reached; the shift goes on without tickets or model calls.
+async function noteCap(run: ShiftRun): Promise<void> {
+  const at = run.deps.clock().toISOString();
+  await run.store.update((draft) => {
+    if (draft.capReachedAt === undefined) draft.capReachedAt = at;
+  });
+  await run.log.write('system', `the spending cap of $${run.config.shift.maxUsd} was reached; no more tickets or model calls, the patrol goes on without a model`);
+}
+
 async function finishNight(run: ShiftRun, reason: string): Promise<void> {
   const finishedAt = run.deps.clock().toISOString();
-  const ledger: Ledger = await run.store.update((draft) => {
+  await run.store.update((draft) => {
     draft.finishedAt = finishedAt;
     draft.costUsd = spentUsd(run);
   });
+  await refreshLatest(run);
+  await openMorning(run);
   await run.log.write('system', `shift over: ${reason}`);
-  await run.deps.report(run.dir, ledger);
+  await run.deps.report(run.dir, run.store.ledger());
+}
+
+// The last SonarQube figures; when SonarQube cannot be read, the last known figures stand.
+async function refreshLatest(run: ShiftRun): Promise<void> {
+  try {
+    const totals = await run.deps.sonar.totals();
+    await run.store.update((draft) => {
+      draft.latest = { issues: totals.issues, debtMinutes: totals.debtMinutes };
+    });
+  } catch (error) {
+    await run.log.write('system', `SonarQube totals not read at the end; the last known figures stand: ${messageOf(error)}`);
+  }
+}
+
+// The one morning pull request for the night branch. A failure is logged and the report is still written.
+async function openMorning(run: ShiftRun): Promise<void> {
+  if (run.deps.morning === undefined) return;
+  try {
+    const pull = await run.deps.morning(run.store.ledger());
+    if (pull === undefined) {
+      await run.log.write('system', 'the night branch is not ahead of the default branch; no morning pull request');
+      return;
+    }
+    await run.store.update((draft) => {
+      draft.morningPullRequest = pull;
+    });
+    await run.log.write('system', `morning pull request #${pull.number}: ${pull.url}`);
+  } catch (error) {
+    await run.log.write('system', `the morning pull request was not opened: ${messageOf(error)}`);
+  }
 }

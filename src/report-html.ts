@@ -102,11 +102,23 @@ function parkedItem(row: ParkedRow): string {
   return `<li><span class="mono">${esc(row.id)}</span> in <span class="mono">${esc(row.file)}</span> was parked: ${esc(row.reason)}.${issues} ${pr}.</li>`;
 }
 
+function acceptItem(facts: Facts): string {
+  if (facts.morningPr !== undefined) {
+    const pull = anchor(`#${facts.morningPr.number}`, facts.morningPr.url);
+    return `<li>Accept the morning pull request ${pull}: it merges the night branch (<span class="mono">${esc(facts.nightBranch)}</span>) into the default branch. Zamu never merges it.</li>`;
+  }
+  if (facts.landed.length > 0) {
+    return `<li>Accept the night branch (<span class="mono">${esc(facts.nightBranch)}</span>) pull request: ${anchor('open the pull requests from it', facts.nightPrUrl)}.</li>`;
+  }
+  return '<li>No ticket landed, so there is no pull request to accept.</li>';
+}
+
 function needsYou(facts: Facts): string {
+  const capped =
+    facts.capReachedAt === undefined ? [] : [`<li>The spending cap was reached at ${esc(facts.capReachedAt)}, so no more tickets were started.</li>`];
   const items = [
-    facts.landed.length > 0
-      ? `<li>Accept the night branch (<span class="mono">${esc(facts.nightBranch)}</span>) pull request: ${anchor('open the pull requests from it', facts.nightPrUrl)}.</li>`
-      : '<li>No ticket landed, so there is no pull request to accept.</li>',
+    acceptItem(facts),
+    ...capped,
     ...facts.parked.map(parkedItem),
   ];
   if (facts.parked.length === 0) items.push('<li>Nothing is parked.</li>');

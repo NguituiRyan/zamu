@@ -2,7 +2,7 @@ import { runAttempt, type AttemptDeps } from './crew/ticket-workflow.ts';
 import type { Crew } from './crew/agents.ts';
 import type { ZamuConfig } from './config.ts';
 import type { Lessons } from './lessons.ts';
-import type { Ledger, LedgerStore } from './ledger.ts';
+import type { Ledger, LedgerStore, MorningPullRequest } from './ledger.ts';
 import type { NightLog } from './night-log.ts';
 import type { Sonar } from './sonar.ts';
 import type { Fundi, FixInput, FundiResult } from './tirion.ts';
@@ -11,7 +11,7 @@ import type { RefusalWait } from './shift-refusal.ts';
 
 export interface ShiftDeps {
   clock: () => Date;
-  sleep: (ms: number) => Promise<void>;
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   pid: number;
   isAlive: (pid: number) => boolean;
   lockPath: string;
@@ -20,6 +20,8 @@ export interface ShiftDeps {
   sonar: Pick<Sonar, 'openIssues' | 'totals'>;
   attempt: AttemptDeps;
   report: (dir: string, ledger: Ledger) => Promise<void>;
+  // Opens or updates the morning pull request; undefined when the night branch is not ahead of the default branch.
+  morning?: (ledger: Ledger) => Promise<MorningPullRequest | undefined>;
   lessons?: Lessons;
   // An outside stop, such as a test or a parent process, that ends the shift as a signal does.
   stop?: AbortSignal;

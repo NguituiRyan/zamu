@@ -25,6 +25,12 @@ export interface Ticket {
   finishedAt?: string;
 }
 
+// The pull request from the night branch into the default branch, opened for the morning.
+export interface MorningPullRequest {
+  number: number;
+  url: string;
+}
+
 export interface Ledger {
   nightId: string;
   startedAt: string;
@@ -41,6 +47,9 @@ export interface Ledger {
   refusals?: { minutes: number; reason: string };
   // The largest cost Tirion has reported for each session, so a resumed session is booked only for what is new.
   sessionCosts?: Record<string, number>;
+  // When the spending cap was first reached; the shift goes on without tickets or model calls after it.
+  capReachedAt?: string;
+  morningPullRequest?: MorningPullRequest;
 }
 
 export interface LedgerStore {

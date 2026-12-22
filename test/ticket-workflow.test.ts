@@ -140,6 +140,7 @@ function fakes(dir: string, options: FakeOptions): { deps: AttemptDeps; calls: {
       },
     },
     github: {
+      morning: async () => undefined,
       ensurePullRequest: async () => {
         calls.pr += 1;
         return { number: 7, url: 'https://example.test/pr/7', state: 'OPEN' };

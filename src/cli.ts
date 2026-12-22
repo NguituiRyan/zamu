@@ -108,8 +108,7 @@ async function start(flags: Flags, io: CliIo): Promise<number> {
     sleep: io.sleep,
   });
   try {
-    await wired.prepare();
-    await (io.shift ?? runShift)({ config: prepared.config, deps: wired.deps });
+    await (io.shift ?? runShift)({ config: prepared.config, deps: wired.deps, prepare: wired.prepare });
     return 0;
   } catch (error) {
     io.err(messageOf(error));

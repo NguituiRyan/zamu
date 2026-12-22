@@ -7,7 +7,9 @@ export const REFUSAL_LOG_EVERY_MS = 30 * 60_000;
 
 export interface RefusalWait {
   clock: () => Date;
-  sleep: (ms: number) => Promise<void>;
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+  // Ends the wait at once when the shift is stopped.
+  stop?: AbortSignal;
   log: NightLog;
   // Start of the current refusal spell, undefined when the model answers.
   since?: number;
@@ -39,7 +41,7 @@ export async function waitForRefusal(wait: RefusalWait, reason: string): Promise
     wait.lastLogged = start;
     await wait.log.write('system', `still failing after ${minutes(start - wait.since)} minutes: ${reason}`);
   }
-  await wait.sleep(REFUSAL_RETRY_MS);
+  await wait.sleep(REFUSAL_RETRY_MS, wait.stop);
   wait.totalMs += wait.clock().getTime() - start;
   await wait.onWait?.(wait.totalMs, reason);
 }
