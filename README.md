@@ -136,11 +136,12 @@ Tirion ended 60 attempts with a finished change. This is what happened to them:
 | Refused by the Inspector, after a green gate | 2 |
 | Lost: GitHub failed while the pull request was being opened | 1 |
 
-A refused change goes back once, with the reason. Tirion ran on a small, cheap model, and the length limit is our own choice.
+A refused change goes back once, with the reason. Tirion ran on a small, cheap model. The 17 long ones are not all its fault: see below.
 
 ### What went wrong
 
 - **Zamu threw away six finished tests.** Tirion is asked to begin its answer with `FOUND:` when the code itself looks wrong. Six times it wrote `FOUND: none`. Zamu read that as a problem found and parked the ticket. Not fixed yet: this repository still holds the code exactly as it ran that night.
+- **Zamu kept its length limit to itself.** Tests longer than 250 lines are refused, but the task given to Tirion never says so. It heard of the limit only when a test came back: 12 first tries were too long, and 5 second tries still were. Not fixed yet.
 - **One finished test was lost to a GitHub error.** Zamu waits and tries again when GitHub is away, but it did not know this error (`Something went wrong while executing your query`). Not fixed yet either.
 - **Of six problems Tirion reported in the app's code, one was wrong.** Three are real and small, two are comments that promise more than the code does. In the sixth, Tirion was sure that PayPal names a field `invoices`; PayPal's own specification says `items`. That is why a report is a ticket for a person and not a fix.
 
