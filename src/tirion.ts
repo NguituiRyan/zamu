@@ -70,11 +70,11 @@ const INHERITED_ENV = [
 
 function issueLimits(file: string): string {
   return [
-  `Limits: change only ${file}, the ticket's file, and no other file. Keep behaviour the same.`,
-  'Do not add suppressions (NOSONAR, eslint-disable, @ts-ignore, @ts-expect-error, @ts-nocheck).',
-  'Do not add dependencies. Do not change configuration, package.json or lockfiles. Do not commit.',
-  "Do not run the project's checks, tests or installs: they run right after you finish, and a failure comes back to you.",
-  'Finish with one sentence saying what changed.',
+    `Limits: change only ${file}, the ticket's file, and no other file. Keep behaviour the same.`,
+    'Do not add suppressions (NOSONAR, eslint-disable, @ts-ignore, @ts-expect-error, @ts-nocheck).',
+    'Do not add dependencies. Do not change configuration, package.json or lockfiles. Do not commit.',
+    "Do not run the project's checks, tests or installs: they run right after you finish, and a failure comes back to you.",
+    'Finish with one sentence saying what changed.',
   ].join('\n');
 }
 

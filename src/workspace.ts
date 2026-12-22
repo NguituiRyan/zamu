@@ -191,7 +191,7 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
   async function snapshot(paths: readonly string[]): Promise<string> {
     const hash = createHash('sha256');
     hash.update(await git(['diff', '--no-renames', nightRef, '--', ...paths]));
-    for (const path of [...paths].sort()) {
+    for (const path of [...paths].sort((a, b) => a.localeCompare(b))) {
       const content = await readFile(join(dir, path)).catch(() => undefined);
       const digest = content === undefined ? 'missing' : createHash('sha256').update(content).digest('hex');
       hash.update(`${path}\n${digest}\n`);
