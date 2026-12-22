@@ -131,7 +131,7 @@ export interface WriteReportInput {
 const SENT_BACK = /^(\S+) sent back, attempt (\d+) starts: (.*)$/;
 const FINISHED = /^(\S+) (landed|parked): (.*)$/;
 const WAIT = /waiting \d+ minutes|refused|answers again|lost the network|trying again in \d+ minutes|still failing after \d+ minutes/;
-const REFUSING = /trying again in \d+ minutes|still failing after \d+ minutes/;
+const REFUSING = /; trying again in \d+ minutes$|^still failing after \d+ minutes: /;
 const ANSWERS = /answers again/;
 const SHIFT_OVER = /^shift over: (.*)$/;
 const NUMBER = /\d+(?:\.\d+)?/g;

@@ -251,6 +251,20 @@ test('a model that answers again before the end is not reported as still refusin
   assert.equal(facts.stillRefusedMinutes, undefined);
 });
 
+test('a failed patrol is a wait, not a refusing model', async () => {
+  await withTempDir(async (dir) => {
+    const line = 'patrol failed; trying again in 10 minutes: fetch failed';
+    const events: ShiftEvent[] = [{ at: '2026-12-22T19:26:00.000Z', who: 'system', text: line }];
+    const facts = buildFacts({ ledger: { ...fixtureLedger(), restarts: [] }, events, sonarUrl: SONAR, repo: REPO, nightBranch: 'night-shift' });
+    assert.equal(facts.stillRefusedMinutes, undefined);
+    assert.deepEqual(facts.waits, [line]);
+    await writeReport({ facts, clerk: failingClerk, dir });
+    const md = await readFile(join(dir, 'morning-report.md'), 'utf8');
+    assert.ok(md.includes(`Waited: ${line}.`));
+    assert.doesNotMatch(md, /still refusing/);
+  });
+});
+
 test('the clerk opening is used only when every number in it is in the facts', async () => {
   const facts = fixtureFacts();
   const plain = plainOpening(facts);
