@@ -1,0 +1,11 @@
+{
+  "ticketId": "T-048",
+  "attempt": 1,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "Send back: the test 'rejects a slug that is not lowercase letters, digits and hyphens' asserts that the error text matches /^: /, which looks copied from the current implementation output (an empty field-name prefix) rather than reasoned from the intended behaviour. Replace it with an assertion that the 400 body's error names the slug field or describes the invalid format (e.g. expect the message to contain 'slug'), so a wrong or empty error message fails the test.",
+    "pr": 35,
+    "prUrl": "https://github.com/NguituiRyan/chamapot/pull/35",
+    "covered": 2
+  }
+}

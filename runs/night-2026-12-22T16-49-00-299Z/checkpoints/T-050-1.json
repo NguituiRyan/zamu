@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-050",
+  "attempt": 1,
+  "finished": {
+    "outcome": "parked",
+    "reason": "none. The tests are in `tests/money/night/components-chama.test.ts`, covering the uncovered lines of `components/chama.ts` with pure-function tests and no mocks.\n\nThe file covers role and method labels, official detection, member and official lookups, cycle lookups, `cycleProgress` (rotation sort, paid/outstanding split, target fallback, 100% cap, empty cycle, zero-amount guard), payout selection and totals, and `contributionFor`, all with concrete expected values. I did not run the tests, as instructed.\n\nAssumptions: the file imports `@/components/chama` via the alias, as the money example does, and the new file sits under `tests/money/**`, which the vitest include pattern already matches."
+  }
+}

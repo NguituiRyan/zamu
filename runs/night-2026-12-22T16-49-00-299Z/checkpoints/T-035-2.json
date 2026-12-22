@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-035",
+  "attempt": 2,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "checks failed: npx vitest run --maxWorkers=3 --testTimeout=60000 --hookTimeout=60000 failed: 34mtoEqual\u001b[39m([\n    \u001b[90m   |\u001b[39m                    \u001b[31m^\u001b[39m\n    \u001b[90m 45|\u001b[39m       { label: \"Who's behind this cycle?\", prompt: \"Who's behind on th…\n    \u001b[90m 46|\u001b[39m       { label: 'Remind everyone who hasn\\'t paid', prompt: 'Send a Pay…\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯\u001b[22m\u001b[39m"
+  }
+}

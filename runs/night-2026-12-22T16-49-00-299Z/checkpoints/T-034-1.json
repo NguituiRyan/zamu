@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-034",
+  "attempt": 1,
+  "finished": {
+    "outcome": "parked",
+    "reason": "none. I wrote `tests/money/night/app-dashboard-use-reports.test.ts` covering `useReports` (initial state from storage and the blocked-storage fallback, `update` persistence, chained updates and failed writes, and `editReport` for found, missing and built-in ids). I did not run the tests, as instructed.\n\nAssumptions:\n- The test environment is `node`, so the hook is rendered with the real React via `renderToString` rather than a DOM renderer or a mocked `react`. Because server rendering doesn't re-render, the assertions check `latest()`, the saved localStorage contents and the returned `store` as it was at first render.\n- `localStorage` is stubbed with an in-memory map, the same way the sibling reports-store test does it. The clock is not touched, since nothing in the hook reads it."
+  }
+}

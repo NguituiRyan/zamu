@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-038",
+  "attempt": 1,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "checks failed: npx vitest run --maxWorkers=3 --testTimeout=60000 --hookTimeout=60000 failed:                             \u001b[31m^\u001b[39m\n    \u001b[90m 91|\u001b[39m     expect(await response.json()).toMatchObject({ error: expect.string…\n    \u001b[90m 92|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[34mpayments\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoHaveLength\u001b[39m(\u001b[34m0\u001b[39m)\u001b[33m;\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯\u001b[22m\u001b[39m"
+  }
+}

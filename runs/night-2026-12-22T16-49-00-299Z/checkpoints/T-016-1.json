@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-016",
+  "attempt": 1,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "checks failed: npx vitest run --maxWorkers=3 --testTimeout=60000 --hookTimeout=60000 failed: toBe\u001b[39m(\u001b[32m'no-store'\u001b[39m)\u001b[33m;\u001b[39m\n    \u001b[90m   |\u001b[39m                                                   \u001b[31m^\u001b[39m\n    \u001b[90m 13|\u001b[39m     expect(await response.json()).toEqual({ error: 'PayPal 429 on /v2/…\n    \u001b[90m 14|\u001b[39m   })\u001b[33m;\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\u001b[22m\u001b[39m"
+  }
+}

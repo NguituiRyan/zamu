@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-008",
+  "attempt": 1,
+  "finished": {
+    "outcome": "parked",
+    "reason": "none. The tests are written to `tests/money/night/lib-ai.test.ts`, covering the uncovered `lib/ai.ts` branches for key selection and logging, `aiModels`, `aiLimits`, and `aiEffort`, including their fallback and error paths. Nothing was run, as instructed.\n\nAssumptions:\n- Blank environment values are treated as unset, which matches the `trim()` truthiness check in `lib/ai.ts`.\n- The `server-only` import is handled by the existing vitest alias, so no mock was added.\n- The once-per-process logging tests use `vi.resetModules()` and a dynamic import, because the `loggedKeySource` flag is module state."
+  }
+}

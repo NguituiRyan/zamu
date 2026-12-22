@@ -1,0 +1,11 @@
+{
+  "ticketId": "T-045",
+  "attempt": 1,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "The no-PayPal, 404, and 400 tests assert `expect(fetch).not.toHaveBeenCalled()`, but `fetch` is only replaced with a mock inside `paypalBatch()`. Those tests run with the real global fetch, so the assertion errors rather than checking that no PayPal request was made, and mock state can leak between tests. Otherwise the tests cover the right behaviours.",
+    "pr": 32,
+    "prUrl": "https://github.com/NguituiRyan/chamapot/pull/32",
+    "covered": 2
+  }
+}

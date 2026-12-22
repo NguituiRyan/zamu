@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-048",
+  "attempt": 2,
+  "finished": {
+    "outcome": "parked",
+    "reason": "app/api/chama/snapshot/route.ts line 7 validates the slug with the bare `handle` schema, so an invalid slug gets a 400 whose error starts with an empty field name (\": Invalid string…\") instead of naming `slug`; parsing via `slugBody.parse({ slug: … })` would give `slug: …`."
+  }
+}

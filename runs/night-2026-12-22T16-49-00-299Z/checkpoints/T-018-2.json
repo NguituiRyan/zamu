@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-018",
+  "attempt": 2,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "scope: 350 lines changed, more than the limit of 250"
+  }
+}

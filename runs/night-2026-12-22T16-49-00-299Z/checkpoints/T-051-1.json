@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-051",
+  "attempt": 1,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "checks failed: npx vitest run --maxWorkers=3 --testTimeout=60000 --hookTimeout=60000 failed:   return { ok: true, snapshot: await getChamaSnapshot(DEMO_GROUP_SLU…\n\u001b[90m \u001b[2m❯\u001b[22m Module.<anonymous> node_modules/react/cjs/react.development.js:\u001b[2m919:19\u001b[22m\u001b[39m\n\u001b[90m \u001b[2m❯\u001b[22m tests/money/night/components-data.test.ts:\u001b[2m35:26\u001b[22m\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯\u001b[22m\u001b[39m"
+  }
+}

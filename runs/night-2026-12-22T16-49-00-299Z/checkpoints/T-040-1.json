@@ -1,0 +1,11 @@
+{
+  "ticketId": "T-040",
+  "attempt": 1,
+  "finished": {
+    "outcome": "landed",
+    "reason": "checks passed, the gate is OK and the inspector approved",
+    "pr": 27,
+    "prUrl": "https://github.com/NguituiRyan/chamapot/pull/27",
+    "covered": 3
+  }
+}

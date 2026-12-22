@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-052",
+  "attempt": 1,
+  "finished": {
+    "outcome": "parked",
+    "reason": "none. I wrote `tests/money/night/components-rule-keys.test.ts`, which imports `@/components/rule-keys` the way the example imports `@/lib/...`. The tests cover the review threshold (0.75), the `KNOWN_RULES` display order, `ruleOrder` for known, unknown and sorted keys, and `normalizeRuleKey` for separators, digit prefixes, the `rule` fallback and the 48-character cap, so lines 5, 7, 20, 23 and 28 run.\n\nAssumptions: I counted lines 5, 7, 20, 23 and 28 from the file view, and I treated \"error paths\" as the unknown-key and empty-input fallbacks, since the source has no explicit throws. I did not run any checks, as instructed."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-022",
+  "attempt": 2,
+  "finished": {
+    "outcome": "parked",
+    "reason": "app/dashboard/studio/data.ts `currentCycle` (lines 134-136) is documented as returning \"the one collecting, else the earliest ready one\", but it only checks `currentCycleId` and `'collecting'`, so a snapshot with `currentCycleId: null` and a ready cycle returns `undefined`."
+  }
+}

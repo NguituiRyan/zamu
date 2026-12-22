@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-011",
+  "attempt": 1,
+  "finished": {
+    "outcome": "parked",
+    "reason": "lib/paypal/rest.ts line 190 passes the key `'items'` to `listAll` for `/v2/invoicing/invoices`, but PayPal's invoice list response carries its records under `invoices`, so `listInvoices()` would silently return `[]`. I wrote no test file."
+  }
+}

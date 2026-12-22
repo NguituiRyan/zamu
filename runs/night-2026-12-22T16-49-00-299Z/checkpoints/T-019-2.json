@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-019",
+  "attempt": 2,
+  "finished": {
+    "outcome": "parked",
+    "reason": "app/dashboard/studio/claude-adapter.ts, `ClaudeStreamTranslator.translate()`, the `'text'` and `'reasoning'` cases (around lines 108-121 and 134-144), opens a message on any delta, including an empty `d`, though the class doc says messages open \"on their first non-empty delta\" and the blank-bubble case it names is not prevented."
+  }
+}

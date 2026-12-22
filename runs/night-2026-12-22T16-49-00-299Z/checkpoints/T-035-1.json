@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-035",
+  "attempt": 1,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "checks failed: npx tsc --noEmit failed: y) => any'.\r\n  Type 'AgAiHarness' is not assignable to type '(...args: any) => any'.\r\n    Type 'AgAiHarness' provides no match for the signature '(...args: any): any'.\r\ntests/money/night/app-dashboard-studio-ai.test.ts(129,36): error TS2493: Tuple type '[]' of length '0' has no element at index '0'."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-010",
+  "attempt": 1,
+  "finished": {
+    "outcome": "parked",
+    "reason": "none. The tests in `tests/money/night/lib-paypal-sdk.test.ts` cover `paypalSdk()` building and reusing the sandbox client (and refusing blank credentials without caching the failure), `sdkCall` success and its cleared deadline timer, the 30-second 504 deadline with abort and SDK rebuild, and the SDK `ApiError` mapping (result body, JSON and non-JSON fallbacks, empty body) plus pass-through of other errors.\n\nI did not run the tests, per your instruction. Two points to check when they run:\n- I constructed a real `ApiError` directly rather than triggering an HTTP failure, so no network stub was needed.\n- I used a failing `sdkCall` in `beforeEach` to clear the cached SDK instance; this relies on the module's own reset behavior."
+  }
+}

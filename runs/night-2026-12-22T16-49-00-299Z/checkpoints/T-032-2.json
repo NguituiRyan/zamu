@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-032",
+  "attempt": 2,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "checks failed: npx tsc --noEmit failed: nt of type 'Partial<Record<string, AgValueWidget | AgMultiKpiWidget | AgGridWidget | AgPivotGridWidget | AgColumnChartGrouped | ... 39 more ... | (AgWidgetData<...> & { ...; })>> | undefined' is not assignable to parameter of type 'object'.\r\n      Type 'undefined' is not assignable to type 'object'."
+  }
+}

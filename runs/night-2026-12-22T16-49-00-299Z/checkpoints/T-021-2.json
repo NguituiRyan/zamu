@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-021",
+  "attempt": 2,
+  "finished": {
+    "outcome": "parked",
+    "reason": "app/api/ai/extract-rules/route.ts line 259 `stripClauseNumber` never strips a clause number written as \"1. \" (the regex's `[0-9]+(\\.[0-9]+)*` branch needs digits after the dot, and the only other branch is roman numerals), so \"1. Each member…\" keeps its \"1. \" in `source_quote`.\n\nI deleted the test file I had drafted, since the brief says to write no tests when the code looks wrong."
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "ticketId": "T-017",
+  "attempt": 2,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "coverage: 1 of 2 untested lines are now run, 2 needed; still not run: 29",
+    "covered": 1
+  }
+}

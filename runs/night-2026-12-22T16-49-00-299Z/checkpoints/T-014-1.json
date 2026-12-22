@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-014",
+  "attempt": 1,
+  "finished": {
+    "outcome": "parked",
+    "reason": "lib/chama/server/webhook.ts line 43 handles INVOICING.INVOICE.CANCELLED by setting the contribution to 'pending' but never clears `paypal_invoice_id`, though the comment on line 42 says \"clear the link\". The stale link makes `createCycleInvoices` (lib/chama/server/money.ts ~line 44-46) see a non-DRAFT invoice and skip the contribution as \"already invoiced\", so it cannot be re-invoiced."
+  }
+}

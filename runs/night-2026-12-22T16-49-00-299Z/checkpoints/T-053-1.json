@@ -1,0 +1,274 @@
+{
+  "ticketId": "T-053",
+  "attempt": 1,
+  "checkpoint": {
+    "id": "workflow_checkpoint_0d065c18-b48a-4c7e-ab71-a26f6a8cd532",
+    "phase": "failed",
+    "superstep": 4,
+    "createdAt": "2026-12-22T20:01:18.006Z",
+    "completedNodeIds": [
+      "input",
+      "prepare",
+      "fix",
+      "check"
+    ],
+    "scheduledNodeIds": [
+      "input",
+      "prepare",
+      "fix",
+      "check",
+      "submit"
+    ],
+    "matchedEdgeIds": [
+      "input-prepare",
+      "prepare-fix",
+      "fix-check",
+      "check-submit"
+    ],
+    "nextNodeIds": [],
+    "state": {
+      "input": {
+        "ticketId": "T-053",
+        "attempt": 1
+      },
+      "nodes": {
+        "input": {
+          "ticketId": "T-053",
+          "attempt": 1
+        },
+        "prepare": {
+          "id": "tool_call_0664af9b-6960-46d8-8c92-10fab2f92c00",
+          "name": "prepare",
+          "ok": true,
+          "content": {
+            "ok": true,
+            "reason": "",
+            "branch": "zamu/night-2026-12-22T16-49-00-299Z/t-053-tests-components-acting-as-ts"
+          },
+          "metadata": {
+            "durationMs": 1568
+          }
+        },
+        "fix": {
+          "id": "tool_call_2ce8cf3b-5334-4796-b621-813bc68790b2",
+          "name": "fix",
+          "ok": true,
+          "content": {
+            "ok": true,
+            "reason": "",
+            "found": false,
+            "status": "done",
+            "session": "night-2026-12-22T16-49-00-299Z-T-053-1",
+            "costUsd": 0.00507
+          },
+          "metadata": {
+            "durationMs": 29684
+          }
+        },
+        "check": {
+          "id": "tool_call_923a2bfe-fd49-4127-86d7-fdadd70485af",
+          "name": "check",
+          "ok": true,
+          "content": {
+            "ok": true,
+            "reason": "",
+            "sha": "7f353842d8a8cb5dd784513156ddf8fdbd46fce2",
+            "brief": "Checks: passed.\nChanged files:\ntests/money/night/components-acting-as.test.ts\n\nDiff:\ndiff --git a/tests/money/night/components-acting-as.test.ts b/tests/money/night/components-acting-as.test.ts\nnew file mode 100644\nindex 0000000..d58b0b0\n--- /dev/null\n+++ b/tests/money/night/components-acting-as.test.ts\n@@ -0,0 +1,59 @@\n+import { beforeEach, describe, expect, it, vi } from 'vitest';\n+import type { ChamaMember } from '@/lib/chama/types';\n+import { getActingHandle, getActingMember } from '@/components/acting-as';\n+\n+const state = vi.hoisted(() => ({ cookie: undefined as string | undefined }));\n+vi.mock('next/headers', () => ({\n+  cookies: async () => ({\n+    get: (name: string) => (name === 'chamapot_as' && state.cookie !== undefined ? { name, value: state.cookie } : undefined),\n+  }),\n+}));\n+\n+const members = [\n+  { id: 'grace', handle: 'grace', full_name: 'Grace Wanjiku', role: 'chair' },\n+  { id: 'wanjiru', handle: 'wanjiru', full_name: 'Wanjiru Kamau', role: 'member' },\n+  { id: 'akinyi', handle: 'akinyi', full_name: 'Akinyi Odhiambo', role: 'treasurer' },\n+] as unknown as ChamaMember[];\n+\n+beforeEach(() => {\n+  state.cookie = undefined;\n+});\n+\n+describe('getActingHandle', () => {\n+  it('returns the handle named by a valid chamapot_as cookie', async () => {\n+    state.cookie = 'wanjiru';\n+    expect(await getActingHandle()).toBe('wanjiru');\n+  });\n+  it('defaults to the chair handle when the cookie is missing', async () => {\n+    expect(await getActingHandle()).toBe('grace');\n+  });\n+  it('defaults to the chair handle when the cookie is empty or malformed', async () => {\n+    for (const value of ['', 'x', 'Wanjiru', 'bad handle!']) {\n+      state.cookie = value;\n+      expect(await getActingHandle()).toBe('grace');\n+    }\n+  });\n+});\n+\n+describe('getActingMember', () => {\n+  it('returns the member whose handle the cookie names', async () => {\n+    state.cookie = 'akinyi';\n+    expect(await getActingMember(members)).toBe(members[2]);\n+  });\n+  it('falls back to the chair when the cookie names a handle that is not a member', async () => {\n+    state.cookie = 'jane';\n+    expect(await getActingMember(members)).toBe(members[0]);\n+  });\n+  it('falls back to the chair when no cookie is set', async () => {\n+    expect(await getActingMember(members)).toEqual(expect.objectContaining({ handle: 'grace', full_name: 'Grace Wanjiku' }));\n+  });\n+  it('falls back to the first member when the cookie and the chair are both absent', async () => {\n+    state.cookie = 'jane';\n+    const withoutChair = [members[1], members[2]];\n+    expect(await getActingMember(withoutChair)).toBe(withoutChair[0]);\n+  });\n+  it('returns null when there are no members at all', async () => {\n+    state.cookie = 'wanjiru';\n+    expect(await getActingMember([])).toBeNull();\n+  });\n+});\n\n\nKind: tests\nUntested line numbers of components/acting-as.ts: 8, 9, 14, 15\nSource of components/acting-as.ts:\nimport 'server-only';\nimport { cookies } from 'next/headers';\nimport type { ChamaMember } from '@/lib/chama/types';\nimport { ACTING_AS_COOKIE, DEFAULT_ACTING_HANDLE, isValidHandle } from './acting-as-shared';\n\n/** Server helper: the member handle from the `chamapot_as` cookie (defaults to the chair). */\nexport async function getActingHandle(): Promise<string> {\n  const value = (await cookies()).get(ACTING_AS_COOKIE)?.value;\n  return isValidHandle(value) ? value : DEFAULT_ACTING_HANDLE;\n}\n\n/** Server helper: the acting member, falling back to the chair when the cookie names nobody. */\nexport async function getActingMember(members: ChamaMember[]): Promise<ChamaMember | null> {\n  const handle = await getActingHandle();\n  return (\n    members.find((m) => m.handle === handle) ??\n    members.find((m) => m.handle === DEFAULT_ACTING_HANDLE) ??\n    members[0] ??\n    null\n  );\n}\n",
+            "covered": 4
+          },
+          "metadata": {
+            "durationMs": 29232
+          }
+        }
+      },
+      "steps": [
+        {
+          "nodeId": "input",
+          "kind": "input",
+          "status": "succeeded",
+          "superstep": 0,
+          "startedAt": "2026-12-22T20:00:06.467Z",
+          "endedAt": "2026-12-22T20:00:06.468Z",
+          "input": {
+            "ticketId": "T-053",
+            "attempt": 1
+          },
+          "output": {
+            "ticketId": "T-053",
+            "attempt": 1
+          }
+        },
+        {
+          "nodeId": "prepare",
+          "kind": "tool",
+          "status": "succeeded",
+          "superstep": 1,
+          "startedAt": "2026-12-22T20:00:06.471Z",
+          "endedAt": "2026-12-22T20:00:08.039Z",
+          "input": {
+            "ticketId": "T-053",
+            "attempt": 1
+          },
+          "output": {
+            "id": "tool_call_0664af9b-6960-46d8-8c92-10fab2f92c00",
+            "name": "prepare",
+            "ok": true,
+            "content": {
+              "ok": true,
+              "reason": "",
+              "branch": "zamu/night-2026-12-22T16-49-00-299Z/t-053-tests-components-acting-as-ts"
+            },
+            "metadata": {
+              "durationMs": 1568
+            }
+          },
+          "toolResult": {
+            "id": "tool_call_0664af9b-6960-46d8-8c92-10fab2f92c00",
+            "name": "prepare",
+            "ok": true,
+            "content": {
+              "ok": true,
+              "reason": "",
+              "branch": "zamu/night-2026-12-22T16-49-00-299Z/t-053-tests-components-acting-as-ts"
+            },
+            "metadata": {
+              "durationMs": 1568
+            }
+          }
+        },
+        {
+          "nodeId": "fix",
+          "kind": "tool",
+          "status": "succeeded",
+          "superstep": 2,
+          "startedAt": "2026-12-22T20:00:08.043Z",
+          "endedAt": "2026-12-22T20:00:37.727Z",
+          "input": {
+            "id": "tool_call_0664af9b-6960-46d8-8c92-10fab2f92c00",
+            "name": "prepare",
+            "ok": true,
+            "content": {
+              "ok": true,
+              "reason": "",
+              "branch": "zamu/night-2026-12-22T16-49-00-299Z/t-053-tests-components-acting-as-ts"
+            },
+            "metadata": {
+              "durationMs": 1568
+            }
+          },
+          "output": {
+            "id": "tool_call_2ce8cf3b-5334-4796-b621-813bc68790b2",
+            "name": "fix",
+            "ok": true,
+            "content": {
+              "ok": true,
+              "reason": "",
+              "found": false,
+              "status": "done",
+              "session": "night-2026-12-22T16-49-00-299Z-T-053-1",
+              "costUsd": 0.00507
+            },
+            "metadata": {
+              "durationMs": 29684
+            }
+          },
+          "toolResult": {
+            "id": "tool_call_2ce8cf3b-5334-4796-b621-813bc68790b2",
+            "name": "fix",
+            "ok": true,
+            "content": {
+              "ok": true,
+              "reason": "",
+              "found": false,
+              "status": "done",
+              "session": "night-2026-12-22T16-49-00-299Z-T-053-1",
+              "costUsd": 0.00507
+            },
+            "metadata": {
+              "durationMs": 29684
+            }
+          }
+        },
+        {
+          "nodeId": "check",
+          "kind": "tool",
+          "status": "succeeded",
+          "superstep": 3,
+          "startedAt": "2026-12-22T20:00:37.730Z",
+          "endedAt": "2026-12-22T20:01:06.963Z",
+          "input": {
+            "id": "tool_call_2ce8cf3b-5334-4796-b621-813bc68790b2",
+            "name": "fix",
+            "ok": true,
+            "content": {
+              "ok": true,
+              "reason": "",
+              "found": false,
+              "status": "done",
+              "session": "night-2026-12-22T16-49-00-299Z-T-053-1",
+              "costUsd": 0.00507
+            },
+            "metadata": {
+              "durationMs": 29684
+            }
+          },
+          "output": {
+            "id": "tool_call_923a2bfe-fd49-4127-86d7-fdadd70485af",
+            "name": "check",
+            "ok": true,
+            "content": {
+              "ok": true,
+              "reason": "",
+              "sha": "7f353842d8a8cb5dd784513156ddf8fdbd46fce2",
+              "brief": "Checks: passed.\nChanged files:\ntests/money/night/components-acting-as.test.ts\n\nDiff:\ndiff --git a/tests/money/night/components-acting-as.test.ts b/tests/money/night/components-acting-as.test.ts\nnew file mode 100644\nindex 0000000..d58b0b0\n--- /dev/null\n+++ b/tests/money/night/components-acting-as.test.ts\n@@ -0,0 +1,59 @@\n+import { beforeEach, describe, expect, it, vi } from 'vitest';\n+import type { ChamaMember } from '@/lib/chama/types';\n+import { getActingHandle, getActingMember } from '@/components/acting-as';\n+\n+const state = vi.hoisted(() => ({ cookie: undefined as string | undefined }));\n+vi.mock('next/headers', () => ({\n+  cookies: async () => ({\n+    get: (name: string) => (name === 'chamapot_as' && state.cookie !== undefined ? { name, value: state.cookie } : undefined),\n+  }),\n+}));\n+\n+const members = [\n+  { id: 'grace', handle: 'grace', full_name: 'Grace Wanjiku', role: 'chair' },\n+  { id: 'wanjiru', handle: 'wanjiru', full_name: 'Wanjiru Kamau', role: 'member' },\n+  { id: 'akinyi', handle: 'akinyi', full_name: 'Akinyi Odhiambo', role: 'treasurer' },\n+] as unknown as ChamaMember[];\n+\n+beforeEach(() => {\n+  state.cookie = undefined;\n+});\n+\n+describe('getActingHandle', () => {\n+  it('returns the handle named by a valid chamapot_as cookie', async () => {\n+    state.cookie = 'wanjiru';\n+    expect(await getActingHandle()).toBe('wanjiru');\n+  });\n+  it('defaults to the chair handle when the cookie is missing', async () => {\n+    expect(await getActingHandle()).toBe('grace');\n+  });\n+  it('defaults to the chair handle when the cookie is empty or malformed', async () => {\n+    for (const value of ['', 'x', 'Wanjiru', 'bad handle!']) {\n+      state.cookie = value;\n+      expect(await getActingHandle()).toBe('grace');\n+    }\n+  });\n+});\n+\n+describe('getActingMember', () => {\n+  it('returns the member whose handle the cookie names', async () => {\n+    state.cookie = 'akinyi';\n+    expect(await getActingMember(members)).toBe(members[2]);\n+  });\n+  it('falls back to the chair when the cookie names a handle that is not a member', async () => {\n+    state.cookie = 'jane';\n+    expect(await getActingMember(members)).toBe(members[0]);\n+  });\n+  it('falls back to the chair when no cookie is set', async () => {\n+    expect(await getActingMember(members)).toEqual(expect.objectContaining({ handle: 'grace', full_name: 'Grace Wanjiku' }));\n+  });\n+  it('falls back to the first member when the cookie and the chair are both absent', async () => {\n+    state.cookie = 'jane';\n+    const withoutChair = [members[1], members[2]];\n+    expect(await getActingMember(withoutChair)).toBe(withoutChair[0]);\n+  });\n+  it('returns null when there are no members at all', async () => {\n+    state.cookie = 'wanjiru';\n+    expect(await getActingMember([])).toBeNull();\n+  });\n+});\n\n\nKind: tests\nUntested line numbers of components/acting-as.ts: 8, 9, 14, 15\nSource of components/acting-as.ts:\nimport 'server-only';\nimport { cookies } from 'next/headers';\nimport type { ChamaMember } from '@/lib/chama/types';\nimport { ACTING_AS_COOKIE, DEFAULT_ACTING_HANDLE, isValidHandle } from './acting-as-shared';\n\n/** Server helper: the member handle from the `chamapot_as` cookie (defaults to the chair). */\nexport async function getActingHandle(): Promise<string> {\n  const value = (await cookies()).get(ACTING_AS_COOKIE)?.value;\n  return isValidHandle(value) ? value : DEFAULT_ACTING_HANDLE;\n}\n\n/** Server helper: the acting member, falling back to the chair when the cookie names nobody. */\nexport async function getActingMember(members: ChamaMember[]): Promise<ChamaMember | null> {\n  const handle = await getActingHandle();\n  return (\n    members.find((m) => m.handle === handle) ??\n    members.find((m) => m.handle === DEFAULT_ACTING_HANDLE) ??\n    members[0] ??\n    null\n  );\n}\n",
+              "covered": 4
+            },
+            "metadata": {
+              "durationMs": 29232
+            }
+          },
+          "toolResult": {
+            "id": "tool_call_923a2bfe-fd49-4127-86d7-fdadd70485af",
+            "name": "check",
+            "ok": true,
+            "content": {
+              "ok": true,
+              "reason": "",
+              "sha": "7f353842d8a8cb5dd784513156ddf8fdbd46fce2",
+              "brief": "Checks: passed.\nChanged files:\ntests/money/night/components-acting-as.test.ts\n\nDiff:\ndiff --git a/tests/money/night/components-acting-as.test.ts b/tests/money/night/components-acting-as.test.ts\nnew file mode 100644\nindex 0000000..d58b0b0\n--- /dev/null\n+++ b/tests/money/night/components-acting-as.test.ts\n@@ -0,0 +1,59 @@\n+import { beforeEach, describe, expect, it, vi } from 'vitest';\n+import type { ChamaMember } from '@/lib/chama/types';\n+import { getActingHandle, getActingMember } from '@/components/acting-as';\n+\n+const state = vi.hoisted(() => ({ cookie: undefined as string | undefined }));\n+vi.mock('next/headers', () => ({\n+  cookies: async () => ({\n+    get: (name: string) => (name === 'chamapot_as' && state.cookie !== undefined ? { name, value: state.cookie } : undefined),\n+  }),\n+}));\n+\n+const members = [\n+  { id: 'grace', handle: 'grace', full_name: 'Grace Wanjiku', role: 'chair' },\n+  { id: 'wanjiru', handle: 'wanjiru', full_name: 'Wanjiru Kamau', role: 'member' },\n+  { id: 'akinyi', handle: 'akinyi', full_name: 'Akinyi Odhiambo', role: 'treasurer' },\n+] as unknown as ChamaMember[];\n+\n+beforeEach(() => {\n+  state.cookie = undefined;\n+});\n+\n+describe('getActingHandle', () => {\n+  it('returns the handle named by a valid chamapot_as cookie', async () => {\n+    state.cookie = 'wanjiru';\n+    expect(await getActingHandle()).toBe('wanjiru');\n+  });\n+  it('defaults to the chair handle when the cookie is missing', async () => {\n+    expect(await getActingHandle()).toBe('grace');\n+  });\n+  it('defaults to the chair handle when the cookie is empty or malformed', async () => {\n+    for (const value of ['', 'x', 'Wanjiru', 'bad handle!']) {\n+      state.cookie = value;\n+      expect(await getActingHandle()).toBe('grace');\n+    }\n+  });\n+});\n+\n+describe('getActingMember', () => {\n+  it('returns the member whose handle the cookie names', async () => {\n+    state.cookie = 'akinyi';\n+    expect(await getActingMember(members)).toBe(members[2]);\n+  });\n+  it('falls back to the chair when the cookie names a handle that is not a member', async () => {\n+    state.cookie = 'jane';\n+    expect(await getActingMember(members)).toBe(members[0]);\n+  });\n+  it('falls back to the chair when no cookie is set', async () => {\n+    expect(await getActingMember(members)).toEqual(expect.objectContaining({ handle: 'grace', full_name: 'Grace Wanjiku' }));\n+  });\n+  it('falls back to the first member when the cookie and the chair are both absent', async () => {\n+    state.cookie = 'jane';\n+    const withoutChair = [members[1], members[2]];\n+    expect(await getActingMember(withoutChair)).toBe(withoutChair[0]);\n+  });\n+  it('returns null when there are no members at all', async () => {\n+    state.cookie = 'wanjiru';\n+    expect(await getActingMember([])).toBeNull();\n+  });\n+});\n\n\nKind: tests\nUntested line numbers of components/acting-as.ts: 8, 9, 14, 15\nSource of components/acting-as.ts:\nimport 'server-only';\nimport { cookies } from 'next/headers';\nimport type { ChamaMember } from '@/lib/chama/types';\nimport { ACTING_AS_COOKIE, DEFAULT_ACTING_HANDLE, isValidHandle } from './acting-as-shared';\n\n/** Server helper: the member handle from the `chamapot_as` cookie (defaults to the chair). */\nexport async function getActingHandle(): Promise<string> {\n  const value = (await cookies()).get(ACTING_AS_COOKIE)?.value;\n  return isValidHandle(value) ? value : DEFAULT_ACTING_HANDLE;\n}\n\n/** Server helper: the acting member, falling back to the chair when the cookie names nobody. */\nexport async function getActingMember(members: ChamaMember[]): Promise<ChamaMember | null> {\n  const handle = await getActingHandle();\n  return (\n    members.find((m) => m.handle === handle) ??\n    members.find((m) => m.handle === DEFAULT_ACTING_HANDLE) ??\n    members[0] ??\n    null\n  );\n}\n",
+              "covered": 4
+            },
+            "metadata": {
+              "durationMs": 29232
+            }
+          }
+        },
+        {
+          "nodeId": "submit",
+          "kind": "tool",
+          "status": "failed",
+          "superstep": 4,
+          "startedAt": "2026-12-22T20:01:06.967Z",
+          "endedAt": "2026-12-22T20:01:18.005Z",
+          "input": {
+            "id": "tool_call_923a2bfe-fd49-4127-86d7-fdadd70485af",
+            "name": "check",
+            "ok": true,
+            "content": {
+              "ok": true,
+              "reason": "",
+              "sha": "7f353842d8a8cb5dd784513156ddf8fdbd46fce2",
+              "brief": "Checks: passed.\nChanged files:\ntests/money/night/components-acting-as.test.ts\n\nDiff:\ndiff --git a/tests/money/night/components-acting-as.test.ts b/tests/money/night/components-acting-as.test.ts\nnew file mode 100644\nindex 0000000..d58b0b0\n--- /dev/null\n+++ b/tests/money/night/components-acting-as.test.ts\n@@ -0,0 +1,59 @@\n+import { beforeEach, describe, expect, it, vi } from 'vitest';\n+import type { ChamaMember } from '@/lib/chama/types';\n+import { getActingHandle, getActingMember } from '@/components/acting-as';\n+\n+const state = vi.hoisted(() => ({ cookie: undefined as string | undefined }));\n+vi.mock('next/headers', () => ({\n+  cookies: async () => ({\n+    get: (name: string) => (name === 'chamapot_as' && state.cookie !== undefined ? { name, value: state.cookie } : undefined),\n+  }),\n+}));\n+\n+const members = [\n+  { id: 'grace', handle: 'grace', full_name: 'Grace Wanjiku', role: 'chair' },\n+  { id: 'wanjiru', handle: 'wanjiru', full_name: 'Wanjiru Kamau', role: 'member' },\n+  { id: 'akinyi', handle: 'akinyi', full_name: 'Akinyi Odhiambo', role: 'treasurer' },\n+] as unknown as ChamaMember[];\n+\n+beforeEach(() => {\n+  state.cookie = undefined;\n+});\n+\n+describe('getActingHandle', () => {\n+  it('returns the handle named by a valid chamapot_as cookie', async () => {\n+    state.cookie = 'wanjiru';\n+    expect(await getActingHandle()).toBe('wanjiru');\n+  });\n+  it('defaults to the chair handle when the cookie is missing', async () => {\n+    expect(await getActingHandle()).toBe('grace');\n+  });\n+  it('defaults to the chair handle when the cookie is empty or malformed', async () => {\n+    for (const value of ['', 'x', 'Wanjiru', 'bad handle!']) {\n+      state.cookie = value;\n+      expect(await getActingHandle()).toBe('grace');\n+    }\n+  });\n+});\n+\n+describe('getActingMember', () => {\n+  it('returns the member whose handle the cookie names', async () => {\n+    state.cookie = 'akinyi';\n+    expect(await getActingMember(members)).toBe(members[2]);\n+  });\n+  it('falls back to the chair when the cookie names a handle that is not a member', async () => {\n+    state.cookie = 'jane';\n+    expect(await getActingMember(members)).toBe(members[0]);\n+  });\n+  it('falls back to the chair when no cookie is set', async () => {\n+    expect(await getActingMember(members)).toEqual(expect.objectContaining({ handle: 'grace', full_name: 'Grace Wanjiku' }));\n+  });\n+  it('falls back to the first member when the cookie and the chair are both absent', async () => {\n+    state.cookie = 'jane';\n+    const withoutChair = [members[1], members[2]];\n+    expect(await getActingMember(withoutChair)).toBe(withoutChair[0]);\n+  });\n+  it('returns null when there are no members at all', async () => {\n+    state.cookie = 'wanjiru';\n+    expect(await getActingMember([])).toBeNull();\n+  });\n+});\n\n\nKind: tests\nUntested line numbers of components/acting-as.ts: 8, 9, 14, 15\nSource of components/acting-as.ts:\nimport 'server-only';\nimport { cookies } from 'next/headers';\nimport type { ChamaMember } from '@/lib/chama/types';\nimport { ACTING_AS_COOKIE, DEFAULT_ACTING_HANDLE, isValidHandle } from './acting-as-shared';\n\n/** Server helper: the member handle from the `chamapot_as` cookie (defaults to the chair). */\nexport async function getActingHandle(): Promise<string> {\n  const value = (await cookies()).get(ACTING_AS_COOKIE)?.value;\n  return isValidHandle(value) ? value : DEFAULT_ACTING_HANDLE;\n}\n\n/** Server helper: the acting member, falling back to the chair when the cookie names nobody. */\nexport async function getActingMember(members: ChamaMember[]): Promise<ChamaMember | null> {\n  const handle = await getActingHandle();\n  return (\n    members.find((m) => m.handle === handle) ??\n    members.find((m) => m.handle === DEFAULT_ACTING_HANDLE) ??\n    members[0] ??\n    null\n  );\n}\n",
+              "covered": 4
+            },
+            "metadata": {
+              "durationMs": 29232
+            }
+          },
+          "error": "gh pr create failed: pull request create failed: GraphQL: Something went wrong while executing your query on 2026-12-22T20:01:15Z. Please include `1894:10A30B:F983CF:1A505CD:6B2AD708` when reporting this issue."
+        }
+      ]
+    },
+    "graphFingerprint": "6068028e4ecb6781f2f9436a0dcad99464c6d06fee816c557ecd19003766cc58"
+  }
+}

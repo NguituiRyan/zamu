@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-015",
+  "attempt": 1,
+  "finished": {
+    "outcome": "parked",
+    "reason": "none — the tests cover the PayPal API fallback in `lib/paypal/webhooks.ts` (lines 43–45): when the local certificate check fails, the webhook is sent to `/v1/notifications/verify-webhook-signature` and `SUCCESS` returns true, any other verdict returns false, a certificate download error still reaches the fallback, and a PayPal API error propagates. I have not run the tests, as instructed."
+  }
+}

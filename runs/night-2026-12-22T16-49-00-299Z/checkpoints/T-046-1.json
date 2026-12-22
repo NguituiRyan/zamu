@@ -1,0 +1,8 @@
+{
+  "ticketId": "T-046",
+  "attempt": 1,
+  "finished": {
+    "outcome": "send_back",
+    "reason": "checks failed: npx vitest run --maxWorkers=3 --testTimeout=60000 --hookTimeout=60000 failed: 90m137|\u001b[39m     \u001b[34mexpect\u001b[39m(state\u001b[33m.\u001b[39mtables\u001b[33m.\u001b[39mchama_payouts)\u001b[33m.\u001b[39m\u001b[34mtoHaveLength\u001b[39m(\u001b[34m0\u001b[39m)\u001b[33m;\u001b[39m\n    \u001b[90m138|\u001b[39m     \u001b[34mexpect\u001b[39m(fetch)\u001b[33m.\u001b[39mnot\u001b[33m.\u001b[39m\u001b[34mtoHaveBeenCalled\u001b[39m()\u001b[33m;\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\u001b[22m\u001b[39m"
+  }
+}
