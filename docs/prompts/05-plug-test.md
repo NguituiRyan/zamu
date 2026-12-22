@@ -8,3 +8,5 @@ Read AGENTS.md, docs/BRIEF.md and the modules in src/. A judge will want to pull
 3. Test it: test/plug.test.ts runs the plug test end to end.
 
 It must work on Windows, macOS and Linux. Run the type check, all the tests and npm run plug-test, and fix what fails. Do not commit.
+
+The stand-in Tirion writes the same result file as the real one: {"outcome":{"status":"completed"},"final_text":"...","usage":{"session":{"estimated_usd_micros":0}}}, not a top-level status.

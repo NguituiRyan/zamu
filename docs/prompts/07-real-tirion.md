@@ -1,0 +1,9 @@
+Read AGENTS.md, src/tirion.ts and test/tirion.test.ts. A real run of src/tirion.ts against the real Tirion showed two faults that the stand-in in the tests hides. Fix both, and make the stand-in write the real format so that the tests would have caught them.
+
+1. The real result file has no top-level "status". It looks like this (shortened):
+   {"schema_version":1,"session_id":"sess_ab12","outcome":{"status":"completed"},"exit_code":0,"final_text":"...","stop_reason":"end_turn","usage":{"session":{"estimated_usd_micros":4687}}}
+   A run that Tirion ends early has "outcome":{"status":"incomplete","reason":"recovery_exhausted"} and exit code 1, often with the work already done. Read outcome.status. "completed" gives "done". "incomplete" also gives "done", with the summary starting "Tirion stopped early (<reason>). ", because the scope guard, the project's checks and SonarQube judge the change next. Anything else gives "failed". A missing file gives "failed" with a summary that says so.
+2. Tirion was started without PATH, so it could not find node. Pass these through from the environment when they are set, matching names without regard to case on Windows: PATH, PATHEXT, SystemRoot, ComSpec, TEMP, TMP, TMPDIR, HOME, USERPROFILE, APPDATA, LOCALAPPDATA, LANG, plus the two that are passed today. Nothing else. Test that SONAR_TOKEN, GH_TOKEN and GITHUB_TOKEN still never reach the child.
+3. In the task text replace "Run the project's type check if it is quick." with "Do not run the project's checks, tests or installs: they run right after you finish, and a failure comes back to you."
+
+Then look at the other modules that use the Fundi's result and check that a "failed" or "timeout" fix is sent back or parked and never pushed. Finish only when the type check passes and all tests pass. Do not commit.
