@@ -105,6 +105,7 @@ Zamu was written during the Night Shift hackathon, 22 and 23 December 2026.
 - **Tirion** wrote the program: everything in `src/`, `test/` and `rehearsal/`. The prompts are in `docs/prompts/`, in order. When a check failed afterwards, Tirion got the check's output and tried again. Tirion ran on Claude Haiku 5.5.
 - **SonarQube Cloud** checks every push. Its first analysis failed the quality gate; prompts `09a` and `09c` hold the findings, and Tirion fixed them. No finding was dismissed and no rule was changed.
 - **Claude Code** (Claude Opus) planned the work, wrote the prompts, `docs/`, the CI workflow, the gate template and this README, reviewed Tirion's code, made a few small corrections in it by hand, ran the rehearsals and made the video.
+- **Codex** (OpenAI) reviewed the code, reading only, before the night. It found eight problems. One was a missing settings file on this computer; Tirion fixed the other seven and wrote their tests from prompts `11a` to `11d`.
 - The video's voice is Kokoro, a speech model running locally.
 
 ## Layout
