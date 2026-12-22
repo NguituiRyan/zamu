@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { access, mkdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { Exec } from './exec.ts';
+import { dropEnv, SECRET_ENV } from './env.ts';
 
 export interface RepoRef {
   /** Clone URL, for example https://github.com/owner/name.git. */
@@ -29,7 +31,10 @@ export interface Workspace {
   keepBranch(branch: string): Promise<boolean>;
   changes(): Promise<FileChange[]>;
   diff(maxChars: number): Promise<string>;
-  commit(message: string): Promise<string>;
+  // Stages and commits only the given paths; a clean set of paths returns HEAD.
+  commit(message: string, paths: readonly string[]): Promise<string>;
+  // A digest of the given paths: their diff against the night branch and their file contents.
+  snapshot(paths: readonly string[]): Promise<string>;
   push(branch: string): Promise<void>;
   syncNight(): Promise<string>;
   discard(): Promise<void>;
@@ -169,10 +174,22 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
     return `${text.slice(0, maxChars)}\n... (diff truncated at ${maxChars} characters)`;
   }
 
-  async function commit(message: string): Promise<string> {
-    if ((await git(['status', '--porcelain'])).trim() !== '') {
-      await git(['add', '-A']);
-      await git(['commit', '-m', message], { env: { ...process.env, ...CREW_ENV } });
+  async function snapshot(paths: readonly string[]): Promise<string> {
+    const hash = createHash('sha256');
+    hash.update(await git(['diff', '--no-renames', nightRef, '--', ...paths]));
+    for (const path of [...paths].sort()) {
+      const content = await readFile(join(dir, path)).catch(() => undefined);
+      const digest = content === undefined ? 'missing' : createHash('sha256').update(content).digest('hex');
+      hash.update(`${path}\n${digest}\n`);
+    }
+    return hash.digest('hex');
+  }
+
+  // Stages only the checked paths, so files the checks left behind are not committed.
+  async function commit(message: string, paths: readonly string[]): Promise<string> {
+    if ((await git(['status', '--porcelain', '--', ...paths])).trim() !== '') {
+      await git(['add', '--', ...paths]);
+      await git(['commit', '-m', message], { env: { ...dropEnv(process.env, SECRET_ENV), ...CREW_ENV } });
     }
     return (await git(['rev-parse', 'HEAD'])).trim();
   }
@@ -200,5 +217,5 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
     await git(['clean', '-fd']);
   }
 
-  return { ensure, startBranch, keepBranch, changes, diff, commit, push, syncNight, discard };
+  return { ensure, startBranch, keepBranch, changes, diff, snapshot, commit, push, syncNight, discard };
 }

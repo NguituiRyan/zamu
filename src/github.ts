@@ -19,6 +19,8 @@ export interface GitHubOptions {
   /** The repository as owner/name, as the gh command line expects it. */
   repo: string;
   nightBranch: string;
+  /** Replaces secrets in every title, body and comment before gh is run. */
+  hide?: (text: string) => string;
 }
 
 export interface GitHub {
@@ -54,6 +56,7 @@ function numberFromUrl(url: string): number {
 
 export function createGitHub(options: GitHubOptions): GitHub {
   const { exec, repo, nightBranch } = options;
+  const hide = options.hide ?? ((text: string) => text);
 
   async function gh(args: string[]): Promise<string> {
     const result = await exec(['gh', ...args], { cwd: process.cwd() });
@@ -88,9 +91,9 @@ export function createGitHub(options: GitHubOptions): GitHub {
       '--head',
       branch,
       '--title',
-      title,
+      hide(title),
       '--body',
-      body,
+      hide(body),
     ]);
     const url = out.trim().split('\n').pop() ?? '';
     return { number: numberFromUrl(url), url, state: 'OPEN' };
@@ -141,7 +144,7 @@ export function createGitHub(options: GitHubOptions): GitHub {
   }
 
   async function comment(number: number, body: string): Promise<void> {
-    await gh(['pr', 'comment', String(number), '--repo', repo, '--body', body]);
+    await gh(['pr', 'comment', String(number), '--repo', repo, '--body', hide(body)]);
   }
 
   async function label(number: number, name: string): Promise<void> {
@@ -188,7 +191,7 @@ export function createGitHub(options: GitHubOptions): GitHub {
     ) as RawPullRequest[];
     const existing = open[0];
     if (existing !== undefined) {
-      await gh(['pr', 'edit', String(existing.number), '--repo', repo, '--title', title, '--body', body]);
+      await gh(['pr', 'edit', String(existing.number), '--repo', repo, '--title', hide(title), '--body', hide(body)]);
       return { number: existing.number, url: existing.url, state: existing.state };
     }
     return createPullRequest({ branch: nightBranch, title, body }, base);

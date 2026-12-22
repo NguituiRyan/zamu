@@ -50,7 +50,7 @@ export interface Verdict {
 }
 
 export interface AttemptDeps {
-  workspace: Pick<Workspace, 'startBranch' | 'changes' | 'diff' | 'commit' | 'push'>;
+  workspace: Pick<Workspace, 'startBranch' | 'changes' | 'diff' | 'snapshot' | 'commit' | 'push'>;
   github: GitHub;
   sonar: Pick<Sonar, 'waitForGate'>;
   fundi: Fundi;
@@ -62,6 +62,8 @@ export interface AttemptDeps {
   // Drops the working copy's uncommitted changes, used when Tirion says the code itself is wrong.
   discard?: () => Promise<void>;
   limits: ScopeLimits;
+  // For a tests ticket: the most changed lines allowed, from target.tests.maxLines.
+  testMaxLines?: number;
   runtime: OmegaRuntime;
   inspector: Parameters<typeof agentStep>[1] & { readonly spec: AgentSpec };
   runStorePath: string;
@@ -279,15 +281,20 @@ function checkTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
     execute: async () => {
       const changes = await deps.workspace.changes();
       const diff = await deps.workspace.diff(deps.diffChars);
-      const scope = checkScope({ changes, diff, ticket, limits: deps.limits });
+      const paths = changes.map((change) => change.path);
+      const scope = checkScope({ changes, diff, ticket, limits: deps.limits, testMaxLines: deps.testMaxLines });
       if (!scope.ok) return checkFailed(say, `scope: ${scope.reasons.join('; ')}`);
+      const seen = await deps.workspace.snapshot(paths);
       const checks = await deps.runChecks();
       if (!checks.ok) return checkFailed(say, `checks failed: ${checks.reason ?? ''}`);
       const coverage = await coverageOf(ticket, deps);
       if (coverage !== undefined && !coverage.ok) {
         return { ...checkFailed(say, `coverage: ${coverage.reason}`), covered: coverage.covered };
       }
-      const sha = await deps.workspace.commit(commitMessage(ticket));
+      if ((await deps.workspace.snapshot(paths)) !== seen) {
+        return checkFailed(say, 'a checked file changed while the checks ran; nothing was committed');
+      }
+      const sha = await deps.workspace.commit(commitMessage(ticket), paths);
       say('check', coverage === undefined ? 'checks passed' : `checks passed, ${coverage.covered} of ${coverage.total} untested lines are now tested`);
       const brief = await checkBrief(ticket, deps, changes, diff);
       return { ok: true, reason: '', sha, brief, ...(coverage === undefined ? {} : { covered: coverage.covered }) };

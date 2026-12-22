@@ -68,6 +68,7 @@ function buildRun(config: ZamuConfig, deps: ShiftDeps, night: Night, log: NightL
     stop: control.signal,
     log,
     totalMs: (store.ledger().refusals?.minutes ?? 0) * 60_000,
+    msLeft: () => Math.max(0, Date.parse(store.ledger().endsAt) - deps.clock().getTime()),
     onWait: async (totalMs, reason) => {
       await store.update((draft) => {
         draft.refusals = { minutes: Math.round(totalMs / 60_000), reason };

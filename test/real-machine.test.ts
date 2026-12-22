@@ -68,6 +68,7 @@ function nightDeps(dir: string) {
         startBranch: async () => {},
         changes: async () => [CHANGE],
         diff: async () => 'diff --git a/src/a.ts b/src/a.ts',
+        snapshot: async () => 'snapshot',
         commit: async () => 'sha1',
         push: async () => {},
       },

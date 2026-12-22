@@ -2,6 +2,7 @@ import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { appendLine } from './files.ts';
 import { oneLine } from './text.ts';
+import { hideSecrets } from './redact.ts';
 
 export type Clock = () => Date;
 
@@ -51,8 +52,7 @@ async function startOnNewLine(path: string): Promise<void> {
 export function createNightLog({ dir, clock = () => new Date(), echo, secrets = [] }: NightLogOptions): NightLog {
   const textPath = join(dir, 'night-shift.log');
   const jsonPath = join(dir, 'events.jsonl');
-  const hide = (text: string): string =>
-    secrets.reduce((current, secret) => (secret === '' ? current : current.split(secret).join('[hidden]')), text);
+  const hide = (text: string): string => hideSecrets(text, secrets);
   let started = false;
   return {
     async write(who, text, data = {}) {

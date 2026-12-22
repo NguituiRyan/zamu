@@ -141,7 +141,7 @@ test('changes lists committed and uncommitted changes against the night branch',
     await workspace.ensure();
     await workspace.startBranch('ticket-1');
     await writeFile(join(fixture.dir, 'README.md'), 'changed\n');
-    await workspace.commit('fix readme');
+    await workspace.commit('fix readme', ['README.md']);
     await writeFile(join(fixture.dir, 'new.txt'), 'fresh\n');
     await rm(join(fixture.dir, 'old.txt'));
     const changes = await workspace.changes();
@@ -177,13 +177,13 @@ test('commit records the changes as the crew and returns the new sha; a clean tr
     await workspace.ensure();
     await workspace.startBranch('ticket-1');
     await writeFile(join(fixture.dir, 'README.md'), 'changed\n');
-    const sha = await workspace.commit('fix readme');
+    const sha = await workspace.commit('fix readme', ['README.md']);
     assert.equal(sha, await git(fixture.dir, ['rev-parse', 'HEAD']));
     assert.equal(
       await git(fixture.dir, ['log', '-1', '--format=%an <%ae>']),
       'Zamu Night Crew <zamu@night-crew.invalid>',
     );
-    assert.equal(await workspace.commit('nothing new'), sha);
+    assert.equal(await workspace.commit('nothing new', ['README.md']), sha);
   });
 });
 
@@ -193,7 +193,7 @@ test('push publishes the ticket branch and refuses the night and default branche
     await workspace.ensure();
     await workspace.startBranch('ticket-1');
     await writeFile(join(fixture.dir, 'README.md'), 'changed\n');
-    const sha = await workspace.commit('fix readme');
+    const sha = await workspace.commit('fix readme', ['README.md']);
     await workspace.push('ticket-1');
     assert.equal(await git(fixture.bare, ['rev-parse', '--verify', 'refs/heads/ticket-1']), sha);
     await assert.rejects(workspace.push('night-shift'), /protected branch/);

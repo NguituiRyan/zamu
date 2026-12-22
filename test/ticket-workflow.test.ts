@@ -134,6 +134,7 @@ function fakes(dir: string, options: FakeOptions): { deps: AttemptDeps; calls: {
       startBranch: async () => {},
       changes: async () => options.changes ?? [CHANGE],
       diff: async () => 'diff --git a/src/a.ts b/src/a.ts',
+      snapshot: async () => 'snapshot',
       commit: async () => 'abc123',
       push: async () => {
         calls.push += 1;

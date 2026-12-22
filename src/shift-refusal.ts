@@ -17,6 +17,8 @@ export interface RefusalWait {
   // Minutes waited over the night, across spells, and the last reason.
   totalMs: number;
   reason?: string;
+  // Time left in the shift; a wait never sleeps past it.
+  msLeft?: () => number;
   // Called after each wait so the ledger keeps the running total.
   onWait?: (totalMs: number, reason: string) => Promise<void>;
 }
@@ -41,7 +43,8 @@ export async function waitForRefusal(wait: RefusalWait, reason: string): Promise
     wait.lastLogged = start;
     await wait.log.write('system', `still failing after ${minutes(start - wait.since)} minutes: ${reason}`);
   }
-  await wait.sleep(REFUSAL_RETRY_MS, wait.stop);
+  const pause = Math.min(REFUSAL_RETRY_MS, wait.msLeft?.() ?? REFUSAL_RETRY_MS);
+  await wait.sleep(pause, wait.stop);
   wait.totalMs += wait.clock().getTime() - start;
   await wait.onWait?.(wait.totalMs, reason);
 }

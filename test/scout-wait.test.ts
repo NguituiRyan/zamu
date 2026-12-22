@@ -103,6 +103,7 @@ function harness(dir: string, options: HarnessOptions) {
         startBranch: async () => {},
         changes: async () => [CHANGE],
         diff: async () => 'diff --git a/src/a.ts b/src/a.ts',
+        snapshot: async () => 'snapshot',
         commit: async () => {
           state.commits += 1;
           return `sha${state.commits}`;

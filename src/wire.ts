@@ -7,6 +7,8 @@ import { createCrew } from './crew/agents.ts';
 import type { AttemptDeps, CoverageRun } from './crew/ticket-workflow.ts';
 import { createGitHub } from './github.ts';
 import { run as runProcess, type Exec, type ExecResult } from './exec.ts';
+import { dropEnv, pickEnv, SECRET_ENV, TARGET_ENV } from './env.ts';
+import { hideSecrets } from './redact.ts';
 import { DEFAULT_LESSONS_PATH, createLessons } from './lessons.ts';
 import { morningBody, morningTitle } from './morning.ts';
 import { reportNight, targetOf } from './report.ts';
@@ -56,6 +58,28 @@ export interface Wired {
 // Gives a command a timeout when its caller did not set one, so nothing can hang all night.
 export function withDefaultTimeout(exec: Exec, timeoutMs: number): Exec {
   return (command, options) => exec(command, { ...options, timeoutMs: options.timeoutMs ?? timeoutMs });
+}
+
+// Replaces the known secrets in what every command prints, and in any error it throws, before a reason is built.
+export function redactingExec(exec: Exec, secrets: readonly string[]): Exec {
+  return async (command, options) => {
+    try {
+      const result = await exec(command, options);
+      return { ...result, stdout: hideSecrets(result.stdout, secrets), stderr: hideSecrets(result.stderr, secrets) };
+    } catch (error) {
+      throw new Error(hideSecrets(error instanceof Error ? error.message : String(error), secrets));
+    }
+  };
+}
+
+// git and gh get Zamu's environment without the secrets Zamu's own calls need.
+export function gitExec(exec: Exec, env: Env): Exec {
+  return (command, options) => exec(command, { ...options, env: options.env ?? dropEnv(env, SECRET_ENV) });
+}
+
+// install, check and coverage commands run code from the target, so they get only the allowed variables.
+export function targetExec(exec: Exec, env: Env): Exec {
+  return (command, options) => exec(command, { ...options, env: options.env ?? pickEnv(env, TARGET_ENV) });
 }
 
 // The SonarQube fetch aborts after the given time, and also when the caller's signal aborts.
@@ -192,17 +216,24 @@ function sleepFor(ms: number, signal?: AbortSignal): Promise<void> {
 // and one Sonar client are shared, so every model call and SonarQube request is counted once.
 export function wireShift(input: WireInput): Wired {
   const { config, env, cwd, nightId } = input;
-  const exec = input.exec ?? runProcess;
+  const secrets = [env.ANTHROPIC_API_KEY, env.SONAR_TOKEN].filter(nonEmpty);
+  const exec = redactingExec(input.exec ?? runProcess, secrets);
   const dir = resolve(cwd, config.target.workspace);
-  const git = withDefaultTimeout(exec, GIT_TIMEOUT_MS);
-  const checks = withDefaultTimeout(exec, CHECK_TIMEOUT_MS);
+  const git = withDefaultTimeout(gitExec(exec, env), GIT_TIMEOUT_MS);
+  const target = targetExec(exec, env);
+  const checks = withDefaultTimeout(target, CHECK_TIMEOUT_MS);
   const workspace = createWorkspace({
     exec: git,
     dir,
     repo: { url: input.repoUrl ?? `https://github.com/${config.target.repo}.git` },
     nightBranch: config.target.nightBranch,
   });
-  const github = createGitHub({ exec: git, repo: config.target.repo, nightBranch: config.target.nightBranch });
+  const github = createGitHub({
+    exec: git,
+    repo: config.target.repo,
+    nightBranch: config.target.nightBranch,
+    hide: (text) => hideSecrets(text, secrets),
+  });
   const sonar = createSonar({
     host: config.sonar.host,
     token: env.SONAR_TOKEN ?? '',
@@ -236,6 +267,7 @@ export function wireShift(input: WireInput): Wired {
     runStorePath: resolve(cwd, '.zamu', 'workflow-runs.json'),
     gate: { timeoutMs: GATE_TIMEOUT_MS, pollMs: GATE_POLL_MS },
     diffChars: DIFF_CHARS,
+    testMaxLines: config.target.tests?.maxLines,
   };
   const deps: ShiftDeps = {
     clock: input.clock ?? (() => new Date()),
@@ -254,12 +286,12 @@ export function wireShift(input: WireInput): Wired {
     morning: (ledger) => github.morning({ title: morningTitle(ledger), body: morningBody(ledger) }),
     stop: input.stop,
     echo: input.out,
-    secrets: [env.ANTHROPIC_API_KEY, env.SONAR_TOKEN].filter(nonEmpty),
+    secrets,
     nightId: input.nightId,
   };
   return {
     deps,
     prepare: () =>
-      prepareWorkspace(workspace, git, dir, config.target.install.map(splitCommand), resolve(cwd, '.zamu', 'install.hash'), input.out),
+      prepareWorkspace(workspace, target, dir, config.target.install.map(splitCommand), resolve(cwd, '.zamu', 'install.hash'), input.out),
   };
 }

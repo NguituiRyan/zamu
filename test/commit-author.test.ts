@@ -18,7 +18,7 @@ test('a commit by the crew is authored by the night crew address, not a personal
       repo: { url: 'unused' },
       nightBranch: 'zamu/nights',
     });
-    await workspace.commit('Fix the thing');
+    await workspace.commit('Fix the thing', ['a.txt']);
     const author = await run(['git', 'log', '-1', '--format=%an <%ae>'], { cwd: dir });
     assert.equal(author.stdout.trim(), 'Zamu Night Crew <zamu@night-crew.invalid>');
   } finally {

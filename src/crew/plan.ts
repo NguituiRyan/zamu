@@ -7,6 +7,9 @@ import type { SonarIssue } from '../sonar.ts';
 
 export const MAX_GROUP_ISSUES = 6;
 
+// Thrown when planning must stop before the scout answers: the shift is stopping, over, or at its spending cap.
+export class PlanStopped extends Error {}
+
 // The scout reads the groups in batches of this many, so one answer is never cut off.
 export const SCOUT_BATCH = 25;
 
@@ -149,7 +152,7 @@ async function askScout(ask: PlanOptions['ask'], groups: readonly IssueGroup[]):
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     // A refused model call is not a bad answer: it is thrown so the shift waits and asks again.
-    if (isRefusal(message) || isModelWait(error)) throw error;
+    if (error instanceof PlanStopped || isRefusal(message) || isModelWait(error)) throw error;
     // Any other failed call is reported as a fallback, so the plan still gets built.
     return { answer: undefined, error: message };
   }
