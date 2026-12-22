@@ -17,6 +17,14 @@ async function readLock(path: string): Promise<Held | undefined> {
   return { pid: raw.pid, startedAt: raw.startedAt };
 }
 
+// Thrown when a live process holds the shift lock.
+export class ShiftLockedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ShiftLockedError';
+  }
+}
+
 export function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -36,7 +44,7 @@ export interface AcquireOptions {
 export async function acquireLock(path: string, options: AcquireOptions): Promise<void> {
   const held = await readLock(path);
   if (held !== undefined && held.pid !== options.pid && options.isAlive(held.pid)) {
-    throw new Error(`zamu is already running (pid ${held.pid}, since ${held.startedAt}); its lock is ${path}`);
+    throw new ShiftLockedError(`zamu is already running (pid ${held.pid}, since ${held.startedAt}); its lock is ${path}`);
   }
   await writeFileAtomic(path, `${JSON.stringify({ pid: options.pid, startedAt: options.startedAt })}\n`);
 }

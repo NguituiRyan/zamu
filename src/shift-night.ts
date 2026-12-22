@@ -25,9 +25,13 @@ export async function openNight(runsDir: string): Promise<Night | undefined> {
   return newest;
 }
 
+export function nightIdFor(startedAt: Date): string {
+  return `night-${startedAt.toISOString().replace(/[:.]/g, '-')}`;
+}
+
 // Starts a night with the Sonar baseline on record.
 export async function createNight(deps: ShiftDeps, config: ZamuConfig, startedAt: Date): Promise<Night> {
-  const nightId = deps.nightId ?? `night-${startedAt.toISOString().replace(/[:.]/g, '-')}`;
+  const nightId = deps.nightId ?? nightIdFor(startedAt);
   const dir = join(deps.runsDir, nightId);
   await mkdir(dir, { recursive: true });
   const totals = await deps.sonar.totals();
