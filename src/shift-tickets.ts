@@ -206,6 +206,12 @@ export async function workTicket(ctx: TicketContext, ticket: Ticket): Promise<'c
   await Promise.all(writes);
   ctx.network.failures = 0;
   await endRefusal(ctx.refusal);
+  const covered = result.covered;
+  if (covered !== undefined) {
+    await editTicket(ctx, started.id, (item) => {
+      if (item.untested) item.untested.covered = covered;
+    });
+  }
   await afterResult(ctx, started, result, ctx.spentUsd() - before);
   return 'continue';
 }

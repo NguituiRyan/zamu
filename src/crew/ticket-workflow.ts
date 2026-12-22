@@ -19,12 +19,13 @@ import {
   type ToolDefinition,
   type ToolRegistry,
 } from '@future-agi/omega-core';
+import { coveredLines, judgeCoverage } from '../covered.ts';
 import { writeFileAtomic } from '../files.ts';
 import { checkScope, type ScopeLimits } from '../guard.ts';
 import type { GitHub } from '../github.ts';
 import type { Ticket } from '../ledger.ts';
 import type { Sonar } from '../sonar.ts';
-import type { Fundi } from '../tirion.ts';
+import type { Fundi, FundiResult } from '../tirion.ts';
 import type { Workspace } from '../workspace.ts';
 
 export type Outcome = 'landed' | 'send_back' | 'parked';
@@ -33,6 +34,15 @@ export interface AttemptResult {
   reason: string;
   pr?: number;
   prUrl?: string;
+  // For a tests ticket: how many of its untested lines the coverage run shows as run.
+  covered?: number;
+}
+
+// The target's coverage run: the report's text when it ran, or why it could not.
+export interface CoverageRun {
+  ok: boolean;
+  reason?: string;
+  lcov?: string;
 }
 export interface Verdict {
   verdict: 'approve' | 'send_back' | 'park';
@@ -45,6 +55,10 @@ export interface AttemptDeps {
   sonar: Pick<Sonar, 'waitForGate'>;
   fundi: Fundi;
   runChecks: () => Promise<{ ok: boolean; reason?: string }>;
+  // For a tests ticket, after the checks: runs the target's coverage command and reads its report.
+  coverage?: () => Promise<CoverageRun>;
+  // Drops the working copy's uncommitted changes, used when Tirion says the code itself is wrong.
+  discard?: () => Promise<void>;
   limits: ScopeLimits;
   runtime: OmegaRuntime;
   inspector: Parameters<typeof agentStep>[1] & { readonly spec: AgentSpec };
@@ -181,6 +195,14 @@ function prepareTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
   });
 }
 
+const FOUND = 'FOUND: ';
+
+// Tirion's one-line answer that the code itself looks wrong: the text after FOUND, or undefined.
+function foundReason(result: FundiResult): string | undefined {
+  if (result.status !== 'done' || !result.summary.startsWith(FOUND)) return undefined;
+  return result.summary.slice(FOUND.length).trim() || 'Tirion found a problem in the code';
+}
+
 function fixTool(ticket: Ticket, attempt: number, feedback: string | undefined, deps: AttemptDeps, say: Say) {
   return tool({
     name: 'fix',
@@ -191,6 +213,12 @@ function fixTool(ticket: Ticket, attempt: number, feedback: string | undefined, 
       const result = await deps.fundi.fix({ ticket, attempt, feedback });
       // A refused or unstarted model call throws, so the attempt keeps its checkpoint and uses no attempt up.
       if (result.status === 'refused' || result.status === 'unstarted') throw new Error(result.summary);
+      const found = foundReason(result);
+      if (found !== undefined) {
+        await deps.discard?.();
+        say('fix', `Tirion found a problem in the code: ${found}`);
+        return { ok: false, reason: found, found: true, status: result.status, session: result.session, costUsd: result.costUsd };
+      }
       const ok = result.status === 'done';
       if (ok) {
         const files = (await deps.workspace.changes()).length;
@@ -199,7 +227,7 @@ function fixTool(ticket: Ticket, attempt: number, feedback: string | undefined, 
       } else {
         say('fix', result.summary);
       }
-      return { ok, reason: ok ? '' : result.summary, status: result.status, session: result.session, costUsd: result.costUsd };
+      return { ok, reason: ok ? '' : result.summary, found: false, status: result.status, session: result.session, costUsd: result.costUsd };
     },
   });
 }
@@ -207,6 +235,23 @@ function fixTool(ticket: Ticket, attempt: number, feedback: string | undefined, 
 function checkFailed(say: Say, reason: string) {
   say('check', reason);
   return { ok: false, reason, sha: '', brief: '' };
+}
+
+interface CoverageCheck {
+  ok: boolean;
+  reason: string;
+  covered: number;
+  total: number;
+}
+
+// A tests ticket passes only when its coverage run shows enough of its untested lines as run. Other tickets have no such check.
+async function coverageOf(ticket: Ticket, deps: AttemptDeps): Promise<CoverageCheck | undefined> {
+  if (ticket.kind !== 'tests' || !ticket.untested) return undefined;
+  const total = ticket.untested.lines.length;
+  const run = deps.coverage ? await deps.coverage() : { ok: false, reason: 'no coverage command is configured' };
+  if (!run.ok) return { ok: false, reason: run.reason ?? 'the coverage run failed', covered: 0, total };
+  const judged = judgeCoverage(ticket.untested.lines, coveredLines(run.lcov ?? '', ticket.file));
+  return { ok: judged.ok, reason: judged.reason, covered: judged.covered, total };
 }
 
 function checkTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
@@ -221,10 +266,15 @@ function checkTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
       if (!scope.ok) return checkFailed(say, `scope: ${scope.reasons.join('; ')}`);
       const checks = await deps.runChecks();
       if (!checks.ok) return checkFailed(say, `checks failed: ${checks.reason ?? ''}`);
+      const coverage = await coverageOf(ticket, deps);
+      if (coverage !== undefined && !coverage.ok) {
+        return { ...checkFailed(say, `coverage: ${coverage.reason}`), covered: coverage.covered };
+      }
       const sha = await deps.workspace.commit(commitMessage(ticket));
-      say('check', 'checks passed');
+      say('check', coverage === undefined ? 'checks passed' : `checks passed, ${coverage.covered} of ${coverage.total} untested lines are now tested`);
       const files = changes.map((change) => change.path).join('\n');
-      return { ok: true, reason: '', sha, brief: `Checks: passed.\nChanged files:\n${files}\n\nDiff:\n${diff}` };
+      const brief = `Checks: passed.\nChanged files:\n${files}\n\nDiff:\n${diff}`;
+      return { ok: true, reason: '', sha, brief, ...(coverage === undefined ? {} : { covered: coverage.covered }) };
     },
   });
 }
@@ -277,12 +327,15 @@ function landTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
     description: 'Decide in code whether to merge, send the ticket back or park it.',
     inputSchema: { fix: 'object?', check: 'object?', submit: 'object?', gate: 'object?', inspect: 'string?' },
     execute: async (input: LandInput) => {
+      const fix = readStep(input.fix);
+      // Tirion found the code wrong: park at once, with no second attempt.
+      if (fix?.found) return { outcome: 'parked', reason: fix.reason ?? '' };
       const check = readStep(input.check);
       const submit = readStep(input.submit);
       const verdict = readVerdict(typeof input.inspect === 'string' ? input.inspect : null);
       if (verdict !== null) say('inspect', `${verdict.verdict}: ${verdict.reason}`);
       const decision = decide({
-        fix: readStep(input.fix),
+        fix,
         check,
         submit,
         gate: readStep(input.gate),
@@ -295,12 +348,18 @@ function landTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
         await deps.github.label(submit.pr, 'needs-you');
         await deps.github.comment(submit.pr, `Parked: ${decision.reason}`);
       }
-      return { outcome: decision.outcome, reason: decision.reason, pr: submit?.pr, prUrl: submit?.url };
+      return {
+        outcome: decision.outcome,
+        reason: decision.reason,
+        pr: submit?.pr,
+        prUrl: submit?.url,
+        ...(check?.covered === undefined ? {} : { covered: check.covered }),
+      };
     },
   });
 }
 
-type LandOutput = { outcome: Outcome; reason: string; pr?: number; prUrl?: string };
+type LandOutput = { outcome: Outcome; reason: string; pr?: number; prUrl?: string; covered?: number };
 
 // Tool inputs are JSON. A step that did not run arrives as null, so each one is read with readStep.
 type LandInput = {
@@ -318,6 +377,8 @@ interface Step {
   pr?: number;
   url?: string;
   status?: string;
+  found?: boolean;
+  covered?: number;
 }
 
 function readStep(value: unknown): Step | null {
@@ -329,6 +390,8 @@ function readStep(value: unknown): Step | null {
     pr: typeof value.pr === 'number' ? value.pr : undefined,
     url: typeof value.url === 'string' ? value.url : undefined,
     status: typeof value.status === 'string' ? value.status : undefined,
+    found: value.found === true,
+    covered: typeof value.covered === 'number' ? value.covered : undefined,
   };
 }
 

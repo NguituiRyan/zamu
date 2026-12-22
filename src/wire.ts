@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { ModelProvider } from '@future-agi/omega-core';
 import type { Env, ZamuConfig } from './config.ts';
 import { createCrew } from './crew/agents.ts';
-import type { AttemptDeps } from './crew/ticket-workflow.ts';
+import type { AttemptDeps, CoverageRun } from './crew/ticket-workflow.ts';
 import { createGitHub } from './github.ts';
 import { run as runProcess, type Exec, type ExecResult } from './exec.ts';
 import { DEFAULT_LESSONS_PATH, createLessons } from './lessons.ts';
@@ -71,6 +71,21 @@ export function failureReason(command: string[], result: ExecResult): string {
   if (result.timedOut) return `${command.join(' ')} timed out`;
   const detail = (result.stderr || result.stdout).trim().slice(-300) || `exit ${result.code}`;
   return `${command.join(' ')} failed: ${detail}`;
+}
+
+// Runs the target's coverage command in the working copy. The old report is deleted first, so only the
+// report this run writes is ever read.
+export function coverageRunner(exec: Exec, dir: string, command: string[]): () => Promise<CoverageRun> {
+  const report = join(dir, 'coverage', 'lcov.info');
+  return async () => {
+    await rm(report, { force: true });
+    if (command.length === 0) return { ok: false, reason: 'no target.tests.coverage command is configured' };
+    const result = await exec(command, { cwd: dir });
+    if (result.code !== 0 || result.timedOut) return { ok: false, reason: failureReason(command, result) };
+    const lcov = await readFile(report, 'utf8').catch(() => undefined);
+    if (lcov === undefined) return { ok: false, reason: 'coverage/lcov.info was not written' };
+    return { ok: true, lcov };
+  };
 }
 
 // Runs the target's checks in order; the first failure is the reason the ticket fails.
@@ -186,6 +201,7 @@ export function wireShift(input: WireInput): Wired {
     sessionsPath: resolve(cwd, '.zamu', 'sessions.json'),
     env,
     launchPrefix: input.launchPrefix,
+    testsExample: config.target.tests?.example,
   });
   const attempt: AttemptDeps = {
     workspace,
@@ -193,6 +209,8 @@ export function wireShift(input: WireInput): Wired {
     sonar,
     fundi,
     runChecks: checksRunner(checks, dir, config.target.checks),
+    coverage: config.target.tests ? coverageRunner(checks, dir, config.target.tests.coverage) : undefined,
+    discard: () => workspace.discard(),
     limits: config.limits,
     runtime: crew.runtime,
     inspector: crew.inspector,

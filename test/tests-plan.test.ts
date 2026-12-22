@@ -24,9 +24,12 @@ test('testTickets builds one tests ticket per file, most uncovered first', () =>
   assert.deepEqual(
     tickets.map((ticket) => [ticket.id, ticket.file, ticket.testFile, ticket.kind]),
     [
-      ['T-005', 'src/b.ts', 'test/b.test.ts', 'tests'],
-      ['T-006', 'src/a.ts', 'test/a.test.ts', 'tests'],
+      ['T-005', 'src/b.ts', 'test/src-b.test.ts', 'tests'],
+      ['T-006', 'src/a.ts', 'test/src-a.test.ts', 'tests'],
     ],
   );
-  assert.equal(tickets[1]?.hint, 'Write tests in test/a.test.ts that cover the uncovered lines 2-3 of src/a.ts.');
+  assert.equal(tickets[1]?.hint, 'Write tests in test/src-a.test.ts that cover the uncovered lines 2-3 of src/a.ts.');
+  assert.equal(tickets[1]?.ruleName, 'Missing tests');
+  assert.equal(tickets[1]?.debtMinutes, 1);
+  assert.deepEqual(tickets[1]?.untested, { lines: [2, 3], toCover: 40 });
 });

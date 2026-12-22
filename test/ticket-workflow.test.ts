@@ -11,6 +11,7 @@ import {
   runAttempt,
   type AttemptDeps,
   type AttemptOptions,
+  type CoverageRun,
   type DecideInput,
 } from '../src/crew/ticket-workflow.ts';
 import type { Ticket } from '../src/ledger.ts';
@@ -107,11 +108,13 @@ interface FakeOptions {
   gate?: GateOutcome;
   changes?: FileChange[];
   pushFailures?: number;
+  fixSummary?: string;
+  coverage?: CoverageRun;
   runStorePath?: string;
 }
 
-function fakes(dir: string, options: FakeOptions): { deps: AttemptDeps; calls: { fix: number; push: number; pr: number }; merges: [number, string][]; labels: string[]; comments: string[]; logs: string[] } {
-  const calls = { fix: 0, push: 0, pr: 0 };
+function fakes(dir: string, options: FakeOptions): { deps: AttemptDeps; calls: { fix: number; push: number; pr: number; discard: number }; merges: [number, string][]; labels: string[]; comments: string[]; logs: string[] } {
+  const calls = { fix: 0, push: 0, pr: 0, discard: 0 };
   const merges: [number, string][] = [];
   const labels: string[] = [];
   const comments: string[] = [];
@@ -125,6 +128,7 @@ function fakes(dir: string, options: FakeOptions): { deps: AttemptDeps; calls: {
     memory: false,
   });
   const app = createOmega({ providers: [scriptedProvider(options.answers ?? [])], agents: [inspector] });
+  const run = options.coverage;
   const deps: AttemptDeps = {
     workspace: {
       startBranch: async () => {},
@@ -160,10 +164,14 @@ function fakes(dir: string, options: FakeOptions): { deps: AttemptDeps; calls: {
     fundi: {
       fix: async () => {
         calls.fix += 1;
-        return { status: 'done', session: 's1', omegaSession: 'o1', costUsd: 0.25, summary: 'fixed' };
+        return { status: 'done', session: 's1', omegaSession: 'o1', costUsd: 0.25, summary: options.fixSummary ?? 'fixed' };
       },
     },
     runChecks: async () => ({ ok: true }),
+    coverage: run ? async () => run : undefined,
+    discard: async () => {
+      calls.discard += 1;
+    },
     limits: { maxFiles: 5, maxChangedLines: 200, handsOff: [] },
     runtime: app.runtime,
     inspector,
@@ -272,4 +280,48 @@ test('a failed run-store save is logged and the attempt still lands', () =>
     const result = await runAttempt(optionsFor(dir, fake.deps, (line) => lines.push(line)));
     assert.equal(result.outcome, 'landed');
     assert.ok(lines.some((line) => line.includes('run store save failed')));
+  }));
+
+const TESTS_CHANGE: FileChange = { path: 'test/src-a.test.ts', added: 9, removed: 0, status: 'modified' };
+
+function testsTicket(): Ticket {
+  return { ...ticket(), id: 'T-002', rule: 'untested', ruleName: 'Missing tests', kind: 'tests', testFile: 'test/src-a.test.ts', untested: { lines: [2, 3, 7], toCover: 40 } };
+}
+
+test('a tests ticket lands when the coverage run shows enough of its untested lines as run', () =>
+  withDir(async (dir) => {
+    const lcov = 'SF:src/a.ts\nDA:2,1\nDA:3,1\nDA:7,1\nend_of_record';
+    const fake = fakes(dir, { changes: [TESTS_CHANGE], coverage: { ok: true, lcov } });
+    const result = await runAttempt({ ...optionsFor(dir, fake.deps), ticket: testsTicket() });
+    assert.equal(result.outcome, 'landed');
+    assert.equal(result.covered, 3);
+  }));
+
+test('a tests ticket is sent back when too few of its untested lines run', () =>
+  withDir(async (dir) => {
+    const lcov = 'SF:src/a.ts\nDA:2,1\nDA:3,0\nDA:7,0\nend_of_record';
+    const fake = fakes(dir, { changes: [TESTS_CHANGE], coverage: { ok: true, lcov } });
+    const result = await runAttempt({ ...optionsFor(dir, fake.deps), ticket: testsTicket() });
+    assert.equal(result.outcome, 'send_back');
+    assert.match(result.reason, /^coverage: 1 of 3 untested lines are now run/);
+    assert.deepEqual(fake.merges, []);
+  }));
+
+test('a tests ticket whose coverage run fails is sent back with the reason', () =>
+  withDir(async (dir) => {
+    const fake = fakes(dir, { changes: [TESTS_CHANGE], coverage: { ok: false, reason: 'coverage/lcov.info was not written' } });
+    const result = await runAttempt({ ...optionsFor(dir, fake.deps), ticket: testsTicket() });
+    assert.equal(result.outcome, 'send_back');
+    assert.match(result.reason, /was not written/);
+  }));
+
+test('FOUND from Tirion parks the ticket at once, drops the working copy and never pushes', () =>
+  withDir(async (dir) => {
+    const fake = fakes(dir, { changes: [TESTS_CHANGE], fixSummary: 'FOUND: the parser drops the last row of src/a.ts' });
+    const result = await runAttempt({ ...optionsFor(dir, fake.deps), ticket: testsTicket() });
+    assert.equal(result.outcome, 'parked');
+    assert.equal(result.reason, 'the parser drops the last row of src/a.ts');
+    assert.equal(fake.calls.fix, 1);
+    assert.equal(fake.calls.push, 0);
+    assert.equal(fake.calls.discard, 1);
   }));

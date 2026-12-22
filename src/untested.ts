@@ -1,4 +1,4 @@
-import { basename, extname, matchesGlob } from 'node:path';
+import { extname, matchesGlob } from 'node:path';
 import type { TestsConfig, ZamuConfig } from './config.ts';
 
 export function normalisePath(path: string): string {
@@ -14,11 +14,14 @@ export function isTestable(file: string, config: ZamuConfig, tests: TestsConfig)
   return !config.limits.handsOff.some((pattern) => matchesGlob(path, pattern));
 }
 
-// The test file a tests ticket may write: the tests dir, then the source's name with `.test` added.
+// The test file a tests ticket may write: the tests dir, then the whole source path without its extension,
+// with brackets and parentheses dropped and every / made -, then `.test` and the extension.
 export function testFileFor(file: string, tests: TestsConfig): string {
-  const ext = extname(file);
+  const path = normalisePath(file);
+  const ext = extname(path);
+  const stem = path.slice(0, path.length - ext.length).replace(/[[\]()@]/g, '').replace(/\//g, '-');
   const dir = normalisePath(tests.dir).replace(/\/+$/, '');
-  return `${dir}/${basename(file, ext)}.test${ext}`;
+  return `${dir}/${stem}.test${ext}`;
 }
 
 // Turns line numbers into ranges: [3, 4, 5, 9] reads "3-5, 9".

@@ -11,6 +11,7 @@ import {
 import type { ZamuConfig } from './config.ts';
 import type { Ticket } from './ledger.ts';
 import { REFUSAL_PREFIX, STARTUP_PREFIX } from './refusal.ts';
+import { uncoveredRanges } from './untested.ts';
 
 export type FundiConfig = ZamuConfig['tirion'];
 export type FundiStatus = 'done' | 'failed' | 'timeout' | 'refused' | 'unstarted';
@@ -43,6 +44,8 @@ export interface FundiOptions {
   // Arguments placed before the Tirion flags, such as a script path when Tirion is run through Node.
   launchPrefix?: readonly string[];
   supervisor?: SubagentSupervisor;
+  // For tests tickets: the example test file the config names, whose style the new tests follow.
+  testsExample?: string;
 }
 
 export const INTERRUPTED_NOTE =
@@ -81,16 +84,24 @@ const TESTS_LIMITS = [
   'Finish with one sentence saying what the tests cover.',
 ].join('\n');
 
-function testsParts(ticket: Ticket): string[] {
+function testsParts(ticket: Ticket, example?: string): string[] {
+  const lines = uncoveredRanges(ticket.untested?.lines ?? []);
   return [
-    `Write tests for ${ticket.file} in ${ticket.testFile ?? ''}. The lines listed as uncovered in the coverage report need tests.`,
+    `Write tests for ${ticket.file} in ${ticket.testFile ?? ''}. These lines of ${ticket.file} are not run by any test yet: ${lines}. The tests must run them.`,
+    example
+      ? `Follow the style of the example test file ${example}, and import ${ticket.file} the way that example does.`
+      : `Follow the style of the existing tests, and import ${ticket.file} the way they do.`,
+    'Test what the code is supposed to do, with concrete expected values, including its error paths.',
+    'Replace only what reaches the network, the database or the clock. Use the real code for everything else.',
+    'Write no test that only checks that something is defined, and do not copy the implementation into the test.',
+    'If the code itself looks wrong, write no test and answer with one line that starts with "FOUND: " and says what is wrong and where.',
   ];
 }
 
-export function buildTask(ticket: Ticket, feedback?: string, lessons: readonly string[] = []): string {
+export function buildTask(ticket: Ticket, feedback?: string, lessons: readonly string[] = [], example?: string): string {
   const tests = ticket.kind === 'tests';
   const parts = tests
-    ? testsParts(ticket)
+    ? testsParts(ticket, example)
     : [
         `Fix the SonarQube issues in ${ticket.file}.`,
         `Rule ${ticket.rule}${ticket.ruleName ? ` (${ticket.ruleName})` : ''}. Issues:`,
@@ -346,7 +357,8 @@ export function createFundi(options: FundiOptions): Fundi {
       await mkdir(resultDir, { recursive: true });
       const interrupted = await exists(marker);
       const task =
-        (interrupted ? `${INTERRUPTED_NOTE}\n\n` : '') + buildTask(input.ticket, input.feedback, input.lessons);
+        (interrupted ? `${INTERRUPTED_NOTE}\n\n` : '') +
+        buildTask(input.ticket, input.feedback, input.lessons, options.testsExample);
       await rm(resultFile, { force: true });
       await writeFile(marker, `${new Date().toISOString()}\n`);
 

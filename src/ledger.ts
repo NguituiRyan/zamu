@@ -11,6 +11,8 @@ export interface Ticket {
   kind?: 'issue' | 'tests';
   // For a tests ticket: the one test file the Fundi may write.
   testFile?: string;
+  // For a tests ticket: the uncovered lines it must run, the total it had to cover, and how many now run.
+  untested?: { lines: number[]; toCover: number; covered?: number };
   rule: string;
   ruleName?: string;
   file: string;

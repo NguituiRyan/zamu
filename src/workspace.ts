@@ -32,6 +32,7 @@ export interface Workspace {
   commit(message: string): Promise<string>;
   push(branch: string): Promise<void>;
   syncNight(): Promise<string>;
+  discard(): Promise<void>;
 }
 
 interface GitOptions {
@@ -193,5 +194,11 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
     return (await git(['rev-parse', nightRef])).trim();
   }
 
-  return { ensure, startBranch, keepBranch, changes, diff, commit, push, syncNight };
+  // Drops every change in the working copy that is not committed, and the files nobody tracks.
+  async function discard(): Promise<void> {
+    await git(['checkout', '-f', 'HEAD']);
+    await git(['clean', '-fd']);
+  }
+
+  return { ensure, startBranch, keepBranch, changes, diff, commit, push, syncNight, discard };
 }
