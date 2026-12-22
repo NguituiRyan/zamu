@@ -39,6 +39,8 @@ export interface Ledger {
   seenKeys?: string[];
   // Minutes spent waiting for the model to answer again, and the last refusal's reason.
   refusals?: { minutes: number; reason: string };
+  // The largest cost Tirion has reported for each session, so a resumed session is booked only for what is new.
+  sessionCosts?: Record<string, number>;
 }
 
 export interface LedgerStore {

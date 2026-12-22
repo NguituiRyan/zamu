@@ -31,6 +31,8 @@ export type Outcome = 'landed' | 'send_back' | 'parked';
 export interface AttemptResult {
   outcome: Outcome;
   reason: string;
+  pr?: number;
+  prUrl?: string;
 }
 export interface Verdict {
   verdict: 'approve' | 'send_back' | 'park';
@@ -53,6 +55,9 @@ export interface AttemptDeps {
 
 // What a step event records, so the report can count finished steps per ticket and attempt.
 export type StepData = { ticket: string; attempt: number; step: string; status: 'finished' | 'failed' };
+
+// A tool says its outcome in one short log line, such as "checks passed".
+export type Say = (step: string, text: string) => void;
 
 export interface AttemptOptions {
   ticket: Ticket;
@@ -163,34 +168,48 @@ function commitMessage(ticket: Ticket): string {
 
 // Each tool is safe to run twice: prepare resets the branch, fix resumes Tirion's session, check
 // commits only what is still uncommitted, and submit and merge can be repeated.
-function prepareTool(ticket: Ticket, deps: AttemptDeps) {
+function prepareTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
   return tool({
     name: 'prepare',
     description: 'Check out the ticket branch from the night branch.',
     inputSchema: {},
     execute: async () => {
       await deps.workspace.startBranch(ticket.branch);
+      say('prepare', `branch ${ticket.branch} ready`);
       return { ok: true, reason: '', branch: ticket.branch };
     },
   });
 }
 
-function fixTool(ticket: Ticket, attempt: number, feedback: string | undefined, deps: AttemptDeps) {
+function fixTool(ticket: Ticket, attempt: number, feedback: string | undefined, deps: AttemptDeps, say: Say) {
   return tool({
     name: 'fix',
     description: 'Let Tirion change the file for this ticket.',
     inputSchema: {},
     execute: async () => {
+      const started = Date.now();
       const result = await deps.fundi.fix({ ticket, attempt, feedback });
-      // A refused model call throws, so the attempt keeps its checkpoint and uses no attempt up.
-      if (result.status === 'refused') throw new Error(result.summary);
+      // A refused or unstarted model call throws, so the attempt keeps its checkpoint and uses no attempt up.
+      if (result.status === 'refused' || result.status === 'unstarted') throw new Error(result.summary);
       const ok = result.status === 'done';
+      if (ok) {
+        const files = (await deps.workspace.changes()).length;
+        const seconds = Math.round((Date.now() - started) / 1000);
+        say('fix', `Tirion changed ${files} file(s), $${result.costUsd.toFixed(3)}, ${seconds} s`);
+      } else {
+        say('fix', result.summary);
+      }
       return { ok, reason: ok ? '' : result.summary, status: result.status, session: result.session, costUsd: result.costUsd };
     },
   });
 }
 
-function checkTool(ticket: Ticket, deps: AttemptDeps) {
+function checkFailed(say: Say, reason: string) {
+  say('check', reason);
+  return { ok: false, reason, sha: '', brief: '' };
+}
+
+function checkTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
   return tool({
     name: 'check',
     description: 'Check the scope, run the target checks and commit the fix.',
@@ -199,17 +218,18 @@ function checkTool(ticket: Ticket, deps: AttemptDeps) {
       const changes = await deps.workspace.changes();
       const diff = await deps.workspace.diff(deps.diffChars);
       const scope = checkScope({ changes, diff, ticket, limits: deps.limits });
-      if (!scope.ok) return { ok: false, reason: `scope: ${scope.reasons.join('; ')}`, sha: '', brief: '' };
+      if (!scope.ok) return checkFailed(say, `scope: ${scope.reasons.join('; ')}`);
       const checks = await deps.runChecks();
-      if (!checks.ok) return { ok: false, reason: `checks failed: ${checks.reason ?? ''}`, sha: '', brief: '' };
+      if (!checks.ok) return checkFailed(say, `checks failed: ${checks.reason ?? ''}`);
       const sha = await deps.workspace.commit(commitMessage(ticket));
+      say('check', 'checks passed');
       const files = changes.map((change) => change.path).join('\n');
       return { ok: true, reason: '', sha, brief: `Checks: passed.\nChanged files:\n${files}\n\nDiff:\n${diff}` };
     },
   });
 }
 
-function submitTool(ticket: Ticket, deps: AttemptDeps) {
+function submitTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
   return tool({
     name: 'submit',
     description: 'Push the ticket branch and open or update its pull request.',
@@ -218,12 +238,13 @@ function submitTool(ticket: Ticket, deps: AttemptDeps) {
       await deps.workspace.push(ticket.branch);
       const pr = await deps.github.ensurePullRequest({ branch: ticket.branch, title: prTitle(ticket), body: prBody(ticket) });
       const ok = pr.state === 'OPEN';
+      say('submit', ok ? `pull request #${pr.number}` : `pull request ${pr.number} is ${pr.state}`);
       return { ok, reason: ok ? '' : `pull request ${pr.number} is ${pr.state}`, pr: pr.number, url: pr.url };
     },
   });
 }
 
-function gateTool(deps: AttemptDeps) {
+function gateTool(deps: AttemptDeps, say: Say) {
   return tool({
     name: 'gate',
     description: 'Wait for the SonarQube quality gate of this exact commit.',
@@ -237,18 +258,20 @@ function gateTool(deps: AttemptDeps) {
         pollMs: deps.gate.pollMs,
       });
       if (outcome.status === 'TIMEOUT') {
+        say('gate', 'SonarQube timed out');
         return { ok: false, status: 'TIMEOUT', sha, reason: `SonarQube did not analyse ${sha} in time`, brief: 'Quality gate: TIMEOUT' };
       }
       const failing = outcome.conditions.filter((condition) => condition.status === 'ERROR').map((condition) => condition.metric);
       const reason = outcome.status === 'OK' ? '' : `quality gate ERROR: ${failing.join(', ') || 'see SonarQube'}`;
       const issues = outcome.issues.slice(0, 30).map((issue) => `${issue.file}:${issue.line ?? '?'} ${issue.rule} ${issue.message}`);
       const brief = `Quality gate: ${outcome.status}.\nIssues:\n${issues.join('\n') || 'none'}`;
+      say('gate', outcome.status === 'OK' ? `quality gate ${outcome.status}` : reason);
       return { ok: outcome.status === 'OK', status: outcome.status, sha, reason, brief };
     },
   });
 }
 
-function landTool(ticket: Ticket, deps: AttemptDeps) {
+function landTool(ticket: Ticket, deps: AttemptDeps, say: Say) {
   return tool<LandInput, LandOutput>({
     name: 'land',
     description: 'Decide in code whether to merge, send the ticket back or park it.',
@@ -256,12 +279,14 @@ function landTool(ticket: Ticket, deps: AttemptDeps) {
     execute: async (input: LandInput) => {
       const check = readStep(input.check);
       const submit = readStep(input.submit);
+      const verdict = readVerdict(typeof input.inspect === 'string' ? input.inspect : null);
+      if (verdict !== null) say('inspect', `${verdict.verdict}: ${verdict.reason}`);
       const decision = decide({
         fix: readStep(input.fix),
         check,
         submit,
         gate: readStep(input.gate),
-        inspect: readVerdict(typeof input.inspect === 'string' ? input.inspect : null),
+        inspect: verdict,
       });
       if (decision.outcome === 'landed' && submit?.pr !== undefined && check?.sha) {
         await deps.github.merge(submit.pr, check.sha);
@@ -270,12 +295,12 @@ function landTool(ticket: Ticket, deps: AttemptDeps) {
         await deps.github.label(submit.pr, 'needs-you');
         await deps.github.comment(submit.pr, `Parked: ${decision.reason}`);
       }
-      return { outcome: decision.outcome, reason: decision.reason };
+      return { outcome: decision.outcome, reason: decision.reason, pr: submit?.pr, prUrl: submit?.url };
     },
   });
 }
 
-type LandOutput = { outcome: Outcome; reason: string };
+type LandOutput = { outcome: Outcome; reason: string; pr?: number; prUrl?: string };
 
 // Tool inputs are JSON. A step that did not run arrives as null, so each one is read with readStep.
 type LandInput = {
@@ -291,6 +316,7 @@ interface Step {
   reason?: string;
   sha?: string;
   pr?: number;
+  url?: string;
   status?: string;
 }
 
@@ -301,6 +327,7 @@ function readStep(value: unknown): Step | null {
     reason: typeof value.reason === 'string' ? value.reason : undefined,
     sha: typeof value.sha === 'string' ? value.sha : undefined,
     pr: typeof value.pr === 'number' ? value.pr : undefined,
+    url: typeof value.url === 'string' ? value.url : undefined,
     status: typeof value.status === 'string' ? value.status : undefined,
   };
 }
@@ -314,14 +341,20 @@ interface AttemptTools {
   land: ToolDefinition;
 }
 
-function attemptTools(ticket: Ticket, attempt: number, feedback: string | undefined, deps: AttemptDeps): AttemptTools {
+function attemptTools(
+  ticket: Ticket,
+  attempt: number,
+  feedback: string | undefined,
+  deps: AttemptDeps,
+  say: Say,
+): AttemptTools {
   return {
-    prepare: prepareTool(ticket, deps),
-    fix: fixTool(ticket, attempt, feedback, deps),
-    check: checkTool(ticket, deps),
-    submit: submitTool(ticket, deps),
-    gate: gateTool(deps),
-    land: landTool(ticket, deps),
+    prepare: prepareTool(ticket, deps, say),
+    fix: fixTool(ticket, attempt, feedback, deps, say),
+    check: checkTool(ticket, deps, say),
+    submit: submitTool(ticket, deps, say),
+    gate: gateTool(deps, say),
+    land: landTool(ticket, deps, say),
   };
 }
 
@@ -423,7 +456,9 @@ export async function runAttempt(options: AttemptOptions): Promise<AttemptResult
   const { ticket, attempt, feedback, checkpointFile, deps, onStep } = options;
   const saved = await readSaved(checkpointFile, ticket.id, attempt);
   if (saved?.finished) return saved.finished;
-  const tools = attemptTools(ticket, attempt, feedback, deps);
+  const say: Say = (step, text) =>
+    onStep?.(`${ticket.id} | ${step}: ${text}`, { ticket: ticket.id, attempt, step, status: 'finished' });
+  const tools = attemptTools(ticket, attempt, feedback, deps, say);
   const workflow = buildWorkflow(ticket, attempt, tools, deps);
   // journal: false on purpose. Every step is idempotent by design (see the tool comments above), so a
   // tool journal would only keep a second, stricter record of the same work.
@@ -436,9 +471,9 @@ export async function runAttempt(options: AttemptOptions): Promise<AttemptResult
         const record = { ticketId: ticket.id, attempt, checkpoint: event.checkpoint };
         await writeFileAtomic(checkpointFile, `${JSON.stringify(record, null, 2)}\n`);
       }
-      if (event.nodeId && (event.kind === 'workflow.step.finished' || event.kind === 'workflow.step.failed')) {
-        const status = event.kind === 'workflow.step.failed' ? 'failed' : 'finished';
-        onStep?.(`${ticket.id} | ${event.nodeId} ${status}`, { ticket: ticket.id, attempt, step: event.nodeId, status });
+      // A finished step says its own outcome (see Say); only a failed step is reported here.
+      if (event.nodeId && event.kind === 'workflow.step.failed') {
+        onStep?.(`${ticket.id} | ${event.nodeId} failed`, { ticket: ticket.id, attempt, step: event.nodeId, status: 'failed' });
       }
     },
   });

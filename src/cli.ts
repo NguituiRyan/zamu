@@ -8,6 +8,7 @@ import type { Exec } from './exec.ts';
 import { run as runProcess } from './exec.ts';
 import { openLedger, type Ledger } from './ledger.ts';
 import { createCrew } from './crew/agents.ts';
+import { checkTirion, type StartupCheck } from './tirion.ts';
 import { initTarget } from './init-target.ts';
 import { newestNight, reportNight, targetOf } from './report.ts';
 import { nightIdFor, openNight } from './shift-night.ts';
@@ -32,6 +33,8 @@ export interface CliIo {
   // Test seams: the real wiring and the real shift are used when these are absent.
   wire?: (input: WireInput) => Wired;
   shift?: (options: RunShiftOptions) => Promise<ShiftResult>;
+  // Starts Tirion once before a shift; the real check when absent.
+  startTirion?: (config: ZamuConfig) => Promise<StartupCheck>;
 }
 
 interface Flags {
@@ -79,6 +82,13 @@ async function start(flags: Flags, io: CliIo): Promise<number> {
   const prepared = await prepareConfig(flags, io);
   if ('error' in prepared) {
     io.err(prepared.error);
+    return 1;
+  }
+  // A Tirion that cannot start would fail every ticket in the night, so the shift does not begin.
+  const startTirion = io.startTirion ?? ((config: ZamuConfig) => checkTirion({ config: config.tirion, env: io.env }));
+  const check = await startTirion(prepared.config);
+  if (!check.ok) {
+    io.err(`Tirion did not start: ${check.detail}`);
     return 1;
   }
   const runsDir = resolve(io.cwd, 'runs');

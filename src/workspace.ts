@@ -41,9 +41,9 @@ interface GitOptions {
 
 const CREW_ENV = {
   GIT_AUTHOR_NAME: 'Zamu Night Crew',
-  GIT_AUTHOR_EMAIL: 'zamu@users.noreply.github.com',
+  GIT_AUTHOR_EMAIL: 'zamu@night-crew.invalid',
   GIT_COMMITTER_NAME: 'Zamu Night Crew',
-  GIT_COMMITTER_EMAIL: 'zamu@users.noreply.github.com',
+  GIT_COMMITTER_EMAIL: 'zamu@night-crew.invalid',
 };
 
 const NEVER_PUSHED = ['main', 'master'];

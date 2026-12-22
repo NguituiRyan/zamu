@@ -13,8 +13,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const RUN_SCRIPT = join(HERE, 'run.ts');
 const STARTED = '.started';
 const POLL_MS = 250;
-const FIX_WAIT_MS = 2 * 60_000;
-const FINISH_WAIT_MS = 10 * 60_000;
+const FIX_WAIT_MS = 5 * 60_000;
+// Longer than the practice night (15 minutes), which ends early once every ticket is settled.
+const FINISH_WAIT_MS = 20 * 60_000;
 
 export interface Check {
   name: string;

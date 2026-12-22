@@ -6,6 +6,8 @@ import type { Paths } from './stand-ins.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const TARGET_FILE = join(HERE, 'target.json');
+/** The practice night's length in hours (15 minutes). The plug test waits for it, so both read it from here. */
+export const PRACTICE_HOURS = 0.25;
 
 const IDENTITY: Record<string, string> = {
   GIT_AUTHOR_NAME: 'Rehearsal',
@@ -42,7 +44,7 @@ function configFor(paths: Paths, target: Record<string, string[]>): Record<strin
   return {
     target: { repo: paths.repo, nightBranch: 'night-shift', workspace: 'workspace', install: [], checks },
     sonar: { host: 'https://sonarcloud.io', organization: 'rehearsal', projectKey: paths.projectKey },
-    shift: { hours: 0.025, maxUsd: 5, patrolMinutes: 0.25, maxAttempts: 2 },
+    shift: { hours: PRACTICE_HOURS, maxUsd: 5, patrolMinutes: 0.25, maxAttempts: 2 },
     limits: { maxFiles: 3, maxChangedLines: 120, handsOff: [] },
     tirion: { command: process.execPath, model: 'claude-haiku-5-5', providerProfile: 'anthropic', timeoutSeconds: 900 },
     agents: { model: 'anthropic:claude-haiku-5-5' },

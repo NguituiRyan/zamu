@@ -181,7 +181,7 @@ test('commit records the changes as the crew and returns the new sha; a clean tr
     assert.equal(sha, await git(fixture.dir, ['rev-parse', 'HEAD']));
     assert.equal(
       await git(fixture.dir, ['log', '-1', '--format=%an <%ae>']),
-      'Zamu Night Crew <zamu@users.noreply.github.com>',
+      'Zamu Night Crew <zamu@night-crew.invalid>',
     );
     assert.equal(await workspace.commit('nothing new'), sha);
   });

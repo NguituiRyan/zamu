@@ -33,6 +33,7 @@ export interface ShiftDeps {
 export interface Meter {
   fundiUsd: number;
   session?: string;
+  sessions: Record<string, number>;
 }
 
 export interface ShiftRun {
@@ -54,7 +55,10 @@ export function meterFundi(fundi: Fundi, meter: Meter): Fundi {
   return {
     async fix(input: FixInput): Promise<FundiResult> {
       const result = await fundi.fix(input);
-      meter.fundiUsd += result.costUsd;
+      // Tirion reports a session's total cost, so only the part above what is already booked is new.
+      const booked = meter.sessions[result.session] ?? 0;
+      meter.fundiUsd += Math.max(0, result.costUsd - booked);
+      meter.sessions[result.session] = Math.max(booked, result.costUsd);
       meter.session = result.session;
       return result;
     },
@@ -100,6 +104,7 @@ export function ticketContext(run: ShiftRun): TicketContext {
     lessons: run.deps.lessons,
     networkWaitMs: run.deps.networkWaitMs ?? NETWORK_WAIT_MS,
     spentUsd: () => spentUsd(run),
+    sessions: () => run.meter.sessions,
     takeSession: () => {
       const session = run.meter.session;
       run.meter.session = undefined;

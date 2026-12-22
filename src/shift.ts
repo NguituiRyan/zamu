@@ -56,8 +56,8 @@ async function runLocked(config: ZamuConfig, deps: ShiftDeps, resume: boolean): 
 }
 
 function buildRun(config: ZamuConfig, deps: ShiftDeps, night: Night, log: NightLog): ShiftRun {
-  const meter: Meter = { fundiUsd: 0 };
   const { store } = night;
+  const meter: Meter = { fundiUsd: 0, sessions: { ...store.ledger().sessionCosts } };
   const control = new AbortController();
   deps.stop?.addEventListener('abort', () => control.abort());
   const refusal = createRefusalWait({

@@ -34,10 +34,10 @@ export async function waitForRefusal(wait: RefusalWait, reason: string): Promise
   if (wait.since === undefined) {
     wait.since = start;
     wait.lastLogged = start;
-    await wait.log.write('system', `the model refused a request: ${reason}; trying again in ${minutes(REFUSAL_RETRY_MS)} minutes`);
+    await wait.log.write('system', `${reason}; trying again in ${minutes(REFUSAL_RETRY_MS)} minutes`);
   } else if (start - wait.lastLogged >= REFUSAL_LOG_EVERY_MS) {
     wait.lastLogged = start;
-    await wait.log.write('system', `still refused after ${minutes(start - wait.since)} minutes: ${reason}`);
+    await wait.log.write('system', `still failing after ${minutes(start - wait.since)} minutes: ${reason}`);
   }
   await wait.sleep(REFUSAL_RETRY_MS);
   wait.totalMs += wait.clock().getTime() - start;

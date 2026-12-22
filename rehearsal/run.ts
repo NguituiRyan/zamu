@@ -1,13 +1,15 @@
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { main, type CliIo } from '../src/cli.ts';
 import type { Env } from '../src/config.ts';
 import { run as runProcess, type Exec } from '../src/exec.ts';
 import { wireShift } from '../src/wire.ts';
+import { checkTirion } from '../src/tirion.ts';
+import { readEvents, type ShiftEvent } from '../src/report.ts';
 import { scriptedProvider } from './model.ts';
-import { ensureRehearsal } from './setup.ts';
+import { ensureRehearsal, PRACTICE_HOURS } from './setup.ts';
 import {
   bareGit,
   gitHubStandIn,
@@ -41,15 +43,42 @@ async function rehearsalTransport(paths: Paths): Promise<typeof fetch> {
   return sonarStandIn(paths, bareGit(paths), issues) as typeof fetch;
 }
 
+const PRACTICE_POLL_MS = 1000;
+
+function lastIndexWhere(events: ShiftEvent[], test: (event: ShiftEvent) => boolean): number {
+  for (let index = events.length - 1; index >= 0; index--) {
+    if (test(events[index] as ShiftEvent)) return index;
+  }
+  return -1;
+}
+
+/** True once every ticket is landed or parked and a patrol after the last ticket event found nothing new. */
+async function nightSettled(root: string): Promise<boolean> {
+  const names = await readdir(join(root, 'runs')).catch((): string[] => []);
+  const first = names[0];
+  if (first === undefined) return false;
+  const night = join(root, 'runs', first);
+  const raw = await readFile(join(night, 'ledger.json'), 'utf8').catch(() => '{"tickets":[]}');
+  const { tickets } = JSON.parse(raw) as { tickets: { status: string }[] };
+  if (tickets.length === 0 || tickets.some((ticket) => ticket.status !== 'landed' && ticket.status !== 'parked')) return false;
+  const events = await readEvents(night);
+  const lastTicket = lastIndexWhere(events, (event) => event.ticket !== undefined);
+  const lastPatrol = lastIndexWhere(events, (event) => event.text.startsWith('patrol:'));
+  return lastPatrol > lastTicket && !(events[lastPatrol] as ShiftEvent).text.includes(' new');
+}
+
 /** Starts the night the way `zamu start` does, with the four stand-ins in place of the real services. */
 export async function runRehearsal(root: string, out: (line: string) => void, err: (line: string) => void): Promise<number> {
   const paths = pathsFor(root);
   await ensureRehearsal(paths);
   const env: Env = { ...process.env, ANTHROPIC_API_KEY: 'rehearsal-stand-in', SONAR_TOKEN: 'rehearsal-stand-in' };
+  // Real time until the night has settled; after that, the real time plus the practice night's length, so the shift ends by its own clock.
+  let offsetMs = 0;
   const io: CliIo = {
     cwd: root,
     env,
     out,
+    clock: () => new Date(Date.now() + offsetMs),
     err,
     exec: rehearsalExec(paths),
     transport: await rehearsalTransport(paths),
@@ -60,10 +89,22 @@ export async function runRehearsal(root: string, out: (line: string) => void, er
         provider: scriptedProvider(),
         launchPrefix: [FAKE_TIRION],
       }),
+    startTirion: (config) => checkTirion({ config: config.tirion, env, launchPrefix: [FAKE_TIRION] }),
   };
   out(STAND_IN_NOTICE);
   out(`rehearsal folder: ${root}`);
-  return main(['start'], io);
+  const poll = setInterval(() => {
+    // A file that is being written at this moment is simply read again a second later.
+    const settled = nightSettled(root).catch(() => false);
+    void settled.then((done) => {
+      if (done && offsetMs === 0) offsetMs = PRACTICE_HOURS * 3600_000;
+    });
+  }, PRACTICE_POLL_MS);
+  try {
+    return await main(['start'], io);
+  } finally {
+    clearInterval(poll);
+  }
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

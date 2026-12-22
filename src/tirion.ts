@@ -1,4 +1,5 @@
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   FileSubagentSessionStore,
@@ -9,10 +10,10 @@ import {
 } from '@future-agi/omega-core';
 import type { ZamuConfig } from './config.ts';
 import type { Ticket } from './ledger.ts';
-import { REFUSAL_PREFIX } from './refusal.ts';
+import { REFUSAL_PREFIX, STARTUP_PREFIX } from './refusal.ts';
 
 export type FundiConfig = ZamuConfig['tirion'];
-export type FundiStatus = 'done' | 'failed' | 'timeout' | 'refused';
+export type FundiStatus = 'done' | 'failed' | 'timeout' | 'refused' | 'unstarted';
 
 export interface FundiResult {
   status: FundiStatus;
@@ -62,7 +63,6 @@ const INHERITED_ENV = [
   'LOCALAPPDATA',
   'LANG',
   'ANTHROPIC_API_KEY',
-  'TIRION_HOME',
 ] as const;
 
 const LIMITS = [
@@ -137,6 +137,7 @@ interface TirionResultFile {
   outcome?: { status?: unknown; reason?: unknown };
   final_text?: unknown;
   error?: unknown;
+  model_steps?: unknown;
   usage?: { session?: { estimated_usd_micros?: unknown } };
 }
 
@@ -146,6 +147,7 @@ interface Parsed {
   summary: string;
   error: string;
   costUsd: number;
+  modelSteps: number | undefined;
 }
 
 async function readResult(file: string): Promise<Parsed | undefined> {
@@ -164,6 +166,7 @@ async function readResult(file: string): Promise<Parsed | undefined> {
     summary: typeof fields.final_text === 'string' ? fields.final_text : '',
     error: typeof fields.error === 'string' ? fields.error : '',
     costUsd: typeof micros === 'number' ? micros / 1e6 : 0,
+    modelSteps: typeof fields.model_steps === 'number' ? fields.model_steps : undefined,
   };
 }
 
@@ -177,13 +180,23 @@ function isRefused(parsed: Parsed | undefined): boolean {
 function outcomeOf(record: SubagentSessionRecord, parsed: Parsed | undefined): FundiStatus {
   if (record.status === 'timed_out') return 'timeout';
   if (isRefused(parsed)) return 'refused';
+  if (neverStarted(parsed)) return 'unstarted';
   if (parsed?.outcome === 'completed' || parsed?.outcome === 'incomplete') return 'done';
   return 'failed';
+}
+
+// A run that failed before its first model call says something about this computer, not the ticket.
+function neverStarted(parsed: Parsed | undefined): boolean {
+  return parsed?.outcome === 'failed' && parsed.modelSteps === 0;
 }
 
 function summaryOf(parsed: Parsed | undefined): string {
   if (parsed === undefined) return 'Tirion wrote no result file.';
   if (isRefused(parsed)) return parsed.error.slice(0, 300);
+  if (neverStarted(parsed)) {
+    return `${STARTUP_PREFIX}: ${parsed.error || parsed.summary || 'no model call was made'}`.slice(0, 300);
+  }
+  if (parsed.outcome === 'failed' && parsed.error !== '') return parsed.error;
   if (parsed.outcome !== 'incomplete') return parsed.summary;
   return `Tirion stopped early (${parsed.reason || 'no reason given'}). ${parsed.summary}`;
 }
@@ -204,6 +217,7 @@ async function runTirion(
   resultFile: string,
   task: string,
 ): Promise<SubagentSessionRecord> {
+  await writeSettings(options);
   const args = [...(options.launchPrefix ?? []), ...tirionArgs(options.config, session, resultFile)];
   const profile = createShellSubagentProfile({
     id: 'tirion',
@@ -218,9 +232,91 @@ async function runTirion(
     profile,
     sandbox,
     cwd: options.dir,
-    env: inheritedEnv(options.env ?? process.env),
+    env: { ...inheritedEnv(options.env ?? process.env), TIRION_HOME: tirionHome(options.sessionsPath) },
   });
   return supervisor.wait(started.id);
+}
+
+// Tirion's own settings folder, next to the sessions file; the key is never written here.
+export function tirionHome(sessionsPath: string): string {
+  return join(dirname(sessionsPath), 'tirion-home');
+}
+
+// TOML basic strings use JSON's escapes for the plain text written here.
+function tomlString(value: string): string {
+  return JSON.stringify(value);
+}
+
+export function settingsToml(config: FundiConfig): string {
+  const profile = tomlString(config.providerProfile);
+  return [
+    '[telemetry]',
+    'enabled = false',
+    '',
+    '[traces]',
+    'uploads_enabled = false',
+    '',
+    `[provider_profiles.${profile}]`,
+    'service = "anthropic"',
+    'authentication = { primary = { source = "environment", name = "ANTHROPIC_API_KEY" } }',
+    '',
+    '[model_profiles.fundi]',
+    `provider_profile = ${profile}`,
+    `base_model = ${tomlString(config.model)}`,
+    '',
+    '[roles]',
+    'build = "fundi"',
+    'plan = "fundi"',
+    'ask = "fundi"',
+    'utility = "fundi"',
+    '',
+  ].join('\n');
+}
+
+async function writeSettings(options: FundiOptions): Promise<void> {
+  const file = join(tirionHome(options.sessionsPath), 'config', 'user-settings.toml');
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, settingsToml(options.config));
+}
+
+export interface StartupCheck {
+  ok: boolean;
+  detail: string;
+}
+
+export type StartupOptions = Pick<FundiOptions, 'config' | 'env' | 'launchPrefix' | 'supervisor'>;
+
+const STARTUP_TASK = 'Reply with one word: ok.';
+
+async function startupRun(options: FundiOptions): Promise<StartupCheck> {
+  const session = sessionId('check', 'startup', 1);
+  const resultFile = join(dirname(options.sessionsPath), 'fundi', `${session}.result.json`);
+  await mkdir(dirname(resultFile), { recursive: true });
+  const supervisor =
+    options.supervisor ?? new SubagentSupervisor({ store: new FileSubagentSessionStore(options.sessionsPath) });
+  try {
+    const record = await runTirion(supervisor, options, session, resultFile, STARTUP_TASK);
+    const parsed = await readResult(resultFile);
+    const status = outcomeOf(record, parsed);
+    if (status === 'done') return { ok: true, detail: 'Tirion answered' };
+    return { ok: false, detail: status === 'timeout' ? 'Tirion did not answer in time' : summaryOf(parsed) };
+  } finally {
+    if (options.supervisor === undefined) supervisor.dispose();
+  }
+}
+
+// Starts Tirion once with a one-word prompt in an empty folder, with the Fundi's arguments and environment.
+export async function checkTirion(options: StartupOptions): Promise<StartupCheck> {
+  const root = await mkdtemp(join(tmpdir(), 'zamu-tirion-check-'));
+  try {
+    const dir = join(root, 'empty');
+    await mkdir(dir);
+    return await startupRun({ ...options, dir, night: 'startup', sessionsPath: join(root, 'runs', 'sessions.json') });
+  } catch (error) {
+    return { ok: false, detail: error instanceof Error ? error.message : String(error) };
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 }
 
 export function createFundi(options: FundiOptions): Fundi {

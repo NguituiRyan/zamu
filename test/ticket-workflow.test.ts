@@ -190,7 +190,12 @@ test('a clean attempt lands once: fix, push, PR, gate, inspector, merge', () =>
   withDir(async (dir) => {
     const fake = fakes(dir, {});
     const result = await runAttempt(optionsFor(dir, fake.deps));
-    assert.deepEqual(result, { outcome: 'landed', reason: 'checks passed, the gate is OK and the inspector approved' });
+    assert.deepEqual(result, {
+      outcome: 'landed',
+      pr: 7,
+      prUrl: 'https://example.test/pr/7',
+      reason: 'checks passed, the gate is OK and the inspector approved',
+    });
     assert.deepEqual(fake.merges, [[7, 'abc123']]);
     assert.equal(fake.calls.fix, 1);
     assert.equal(fake.calls.pr, 1);
@@ -222,7 +227,12 @@ test('an inspector send_back sends the ticket back with its one instruction', ()
   withDir(async (dir) => {
     const fake = fakes(dir, { answers: ['{"verdict":"send_back","reason":"remove the unrelated edit"}'] });
     const result = await runAttempt(optionsFor(dir, fake.deps));
-    assert.deepEqual(result, { outcome: 'send_back', reason: 'remove the unrelated edit' });
+    assert.deepEqual(result, {
+      outcome: 'send_back',
+      pr: 7,
+      prUrl: 'https://example.test/pr/7',
+      reason: 'remove the unrelated edit',
+    });
     assert.deepEqual(fake.merges, []);
   }));
 

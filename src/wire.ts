@@ -1,4 +1,6 @@
-import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import type { ModelProvider } from '@future-agi/omega-core';
 import type { Env, ZamuConfig } from './config.ts';
 import { createCrew } from './crew/agents.ts';
@@ -85,16 +87,44 @@ export function checksRunner(
   };
 }
 
+const LOCKFILES = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock'];
+
+async function readOrEmpty(file: string): Promise<string> {
+  return readFile(file, 'utf8').catch(() => '');
+}
+
+async function exists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false,
+  );
+}
+
+// The install key: the install commands and every lockfile, so any change to either installs again.
+export async function installKey(dir: string, install: string[][]): Promise<string> {
+  const parts = [JSON.stringify(install)];
+  for (const name of LOCKFILES) parts.push(name, await readOrEmpty(join(dir, name)));
+  return createHash('sha256').update(parts.join('\n')).digest('hex');
+}
+
+// Installs the dependencies, unless the marker holds this install key and node_modules is still there.
 export async function prepareWorkspace(
   workspace: { ensure: () => Promise<void> },
   exec: Exec,
   dir: string,
   install: string[][],
+  marker?: string,
 ): Promise<void> {
   await workspace.ensure();
+  const key = await installKey(dir, install);
+  if (marker !== undefined && (await readOrEmpty(marker)) === key && (await exists(join(dir, 'node_modules')))) return;
   for (const command of install) {
     const result = await exec(command, { cwd: dir });
     if (result.code !== 0 || result.timedOut) throw new Error(failureReason(command, result));
+  }
+  if (marker !== undefined) {
+    await mkdir(dirname(marker), { recursive: true });
+    await writeFile(marker, key);
   }
 }
 
@@ -177,6 +207,7 @@ export function wireShift(input: WireInput): Wired {
   };
   return {
     deps,
-    prepare: () => prepareWorkspace(workspace, git, dir, config.target.install.map(splitCommand)),
+    prepare: () =>
+      prepareWorkspace(workspace, git, dir, config.target.install.map(splitCommand), resolve(cwd, '.zamu', 'install.hash')),
   };
 }

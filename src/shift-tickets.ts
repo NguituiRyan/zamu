@@ -27,6 +27,8 @@ export interface TicketContext {
   networkWaitMs: number;
   // Total spend so far in this night, across restarts.
   spentUsd: () => number;
+  // The per-session costs already booked, saved with the ledger.
+  sessions?: () => Record<string, number>;
   // The session of the last model call this attempt made, returned once.
   takeSession: () => string | undefined;
   // Consecutive network failures; reset by any attempt that ends without one.
@@ -48,6 +50,7 @@ async function editTicket(ctx: TicketContext, id: string, change: (ticket: Ticke
     const found = draft.tickets.find((ticket) => ticket.id === id);
     if (found) change(found);
     draft.costUsd = ctx.spentUsd();
+    if (ctx.sessions) draft.sessionCosts = { ...ctx.sessions() };
   });
   const ticket = ledger.tickets.find((item) => item.id === id);
   if (ticket === undefined) throw new Error(`unknown ticket ${id}`);
@@ -111,7 +114,17 @@ async function sendBack(ctx: TicketContext, ticket: Ticket, reason: string, cost
   await ctx.log.write('crew', `${ticket.id} sent back, attempt ${next.attempt} starts: ${reason}`);
 }
 
+// The pull request is written to the ticket as soon as the attempt names it, so the ledger and report link it.
+async function linkPullRequest(ctx: TicketContext, ticket: Ticket, result: AttemptResult): Promise<void> {
+  if (result.pr === undefined) return;
+  await editTicket(ctx, ticket.id, (item) => {
+    item.pr = result.pr;
+    item.prUrl = result.prUrl;
+  });
+}
+
 async function afterResult(ctx: TicketContext, ticket: Ticket, result: AttemptResult, cost: number): Promise<void> {
+  await linkPullRequest(ctx, ticket, result);
   if (result.outcome === 'landed') return finish(ctx, ticket, 'landed', result.reason, cost, false);
   if (result.outcome === 'parked') return finish(ctx, ticket, 'parked', result.reason, cost, false);
   if (ticket.attempt < ctx.maxAttempts) return sendBack(ctx, ticket, result.reason, cost);

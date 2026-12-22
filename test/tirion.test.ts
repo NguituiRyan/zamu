@@ -28,6 +28,8 @@ const usage = { session: { estimated_usd_micros: 1250000 } };
 if (mode === 'completed') writeFileSync(resultFile, JSON.stringify(body({ outcome: { status: 'completed' }, exit_code: 0, final_text: 'Changed the thing.', usage })));
 if (mode === 'incomplete') writeFileSync(resultFile, JSON.stringify(body({ outcome: { status: 'incomplete', reason: 'recovery_exhausted' }, exit_code: 1, final_text: 'Changed the thing.', usage })));
 if (mode === 'failed') writeFileSync(resultFile, JSON.stringify(body({ outcome: { status: 'failed' }, exit_code: 1, final_text: 'could not fix' })));
+if (mode === 'never-started') writeFileSync(resultFile, JSON.stringify(body({ outcome: { status: 'failed' }, exit_code: 1, final_text: '', error: 'provider refused the key', model_steps: 0, usage })));
+if (mode === 'failed-error') writeFileSync(resultFile, JSON.stringify(body({ outcome: { status: 'failed' }, exit_code: 1, final_text: 'Summary text', error: 'tests could not run', model_steps: 3, usage })));
 `;
 
 const TICKET: Ticket = {
@@ -162,7 +164,7 @@ test('only the listed variables reach Tirion, never SONAR_TOKEN or GH_TOKEN', as
     const log = await logOf(fixture, result.session);
     assert.deepEqual(log.leaked, []);
     assert.equal(log.anthropic, 'anthropic-key');
-    assert.equal(log.tirionHome, 'tirion-home');
+    assert.equal(log.tirionHome, join(fixture.root, 'runs', 'tirion-home'));
     assert.equal(log.path, PARENT_ENV.PATH);
     assert.equal(log.lang, PARENT_ENV.LANG);
   });
@@ -185,6 +187,34 @@ test('a failed result file gives status failed, its summary and no cost', async 
     assert.equal(result.status, 'failed');
     assert.equal(result.summary, 'could not fix');
     assert.equal(result.costUsd, 0);
+  });
+});
+
+test('a failed run with an error says the error, not the final text', async () => {
+  await withFixture(async (fixture) => {
+    await setMode(fixture, 'failed-error');
+    const result = await fundiFor(fixture).fix({ ticket: TICKET, attempt: 1 });
+    assert.equal(result.status, 'failed');
+    assert.equal(result.summary, 'tests could not run');
+  });
+});
+
+test('a run that never reaches the model is unstarted, and its summary says Tirion did not start', async () => {
+  await withFixture(async (fixture) => {
+    await setMode(fixture, 'never-started');
+    const result = await fundiFor(fixture).fix({ ticket: TICKET, attempt: 1 });
+    assert.equal(result.status, 'unstarted');
+    assert.match(result.summary, /^Tirion did not start: provider refused the key/);
+  });
+});
+
+test('the settings file names the provider and never holds the key', async () => {
+  await withFixture(async (fixture) => {
+    await setMode(fixture, 'completed');
+    await fundiFor(fixture).fix({ ticket: TICKET, attempt: 1 });
+    const settings = await readFile(join(fixture.root, 'runs', 'tirion-home', 'config', 'user-settings.toml'), 'utf8');
+    assert.match(settings, /anthropic/);
+    assert.doesNotMatch(settings, /anthropic-key/);
   });
 });
 

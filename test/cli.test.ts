@@ -66,7 +66,10 @@ test('start exits 2 when a live process holds the shift lock', async () => {
       lockPath: join(dir, '.zamu', 'shift.lock'),
       runsDir: join(dir, 'runs'),
     } as unknown as ShiftDeps;
-    const { io, err } = captureIo(dir, SECRETS, { wire: () => ({ deps, prepare: async () => {} }) });
+    const { io, err } = captureIo(dir, SECRETS, {
+      wire: () => ({ deps, prepare: async () => {} }),
+      startTirion: async () => ({ ok: true, detail: 'ok' }),
+    });
     assert.equal(await main(['start'], io), 2);
     assert.match(err.join('\n'), /already running/);
   } finally {
@@ -81,6 +84,7 @@ test('start passes --hours into the config and exits 0 after the shift', async (
     let hours = 0;
     const { io } = captureIo(dir, SECRETS, {
       wire: () => ({ deps: {} as ShiftDeps, prepare: async () => {} }),
+      startTirion: async () => ({ ok: true, detail: 'ok' }),
       shift: async (options) => {
         hours = options.config.shift.hours;
         return { nightId: 'night-test', finished: true };
@@ -88,6 +92,26 @@ test('start passes --hours into the config and exits 0 after the shift', async (
     });
     assert.equal(await main(['start', '--hours', '3'], io), 0);
     assert.equal(hours, 3);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('start exits 1 and does not shift when Tirion does not start', async () => {
+  const dir = await tempDir();
+  try {
+    await writeConfig(dir, GOOD_CONFIG);
+    let wired = false;
+    const { io, err } = captureIo(dir, SECRETS, {
+      wire: () => {
+        wired = true;
+        return { deps: {} as ShiftDeps, prepare: async () => {} };
+      },
+      startTirion: async () => ({ ok: false, detail: 'no answer' }),
+    });
+    assert.equal(await main(['start'], io), 1);
+    assert.match(err.join('\n'), /Tirion did not start: no answer/);
+    assert.equal(wired, false);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

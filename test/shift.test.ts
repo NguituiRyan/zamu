@@ -267,7 +267,7 @@ test('a refusal waits and the work goes on once the model answers', async () => 
     assert.equal(ledger.tickets[0]?.attempt, 1, 'a refusal uses no attempt');
     assert.equal(h.state.fixes.length, 2);
     assert.equal(ledger.refusals?.minutes, 5);
-    assert.ok(h.state.lines.some((line) => line.includes('the model refused a request')));
+    assert.ok(h.state.lines.some((line) => line.includes('trying again in 5 minutes')));
     assert.ok(h.state.lines.some((line) => line.includes('answers again after 5 minutes')));
   });
 });
@@ -280,7 +280,7 @@ test('a refusal that lasts to the end of the shift leaves the ticket working for
     const ledger = await nightLedger(h.runsDir);
     assert.equal(result.finished, true);
     assert.equal(ledger.tickets[0]?.status, 'working');
-    assert.ok(h.state.lines.some((line) => line.includes('still refused after 30 minutes')));
+    assert.ok(h.state.lines.some((line) => line.includes('still failing after 30 minutes')));
   });
 });
 
