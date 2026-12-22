@@ -8,6 +8,7 @@ import type { Exec } from './exec.ts';
 import { run as runProcess } from './exec.ts';
 import { openLedger, type Ledger } from './ledger.ts';
 import { createCrew } from './crew/agents.ts';
+import { initTarget } from './init-target.ts';
 import { newestNight, reportNight, targetOf } from './report.ts';
 import { nightIdFor, openNight } from './shift-night.ts';
 import { ShiftLockedError } from './shift-lock.ts';
@@ -15,7 +16,8 @@ import { runShift, type RunShiftOptions, type ShiftResult } from './shift.ts';
 import { wireShift, type Clock, type Sleep, type Wired, type WireInput } from './wire.ts';
 
 const DEFAULT_CONFIG = 'zamu.config.json';
-const USAGE = 'usage: zamu <start [--hours N] | status | doctor | report [night-id]> [--config path]';
+const USAGE =
+  'usage: zamu <start [--hours N] | status | doctor | report [night-id] | init-target [--yes] [--sonar-properties path]> [--config path]';
 
 export interface CliIo {
   cwd: string;
@@ -35,6 +37,8 @@ export interface CliIo {
 interface Flags {
   hours?: string;
   config?: string;
+  yes?: boolean;
+  sonarProperties?: string;
 }
 
 function messageOf(error: unknown): string {
@@ -137,6 +141,31 @@ async function report(nightId: string | undefined, flags: Flags, io: CliIo): Pro
   return 0;
 }
 
+// Prepares the target repository for its first night. Without --yes it only prints the plan.
+async function initTargetCommand(flags: Flags, io: CliIo): Promise<number> {
+  let config: ZamuConfig;
+  try {
+    config = await loadConfig(resolve(io.cwd, flags.config ?? DEFAULT_CONFIG), io.env);
+  } catch (error) {
+    io.err(messageOf(error));
+    return 1;
+  }
+  try {
+    await initTarget({
+      config,
+      cwd: io.cwd,
+      exec: io.exec ?? runProcess,
+      yes: flags.yes === true,
+      sonarPropertiesPath: flags.sonarProperties,
+      out: io.out,
+    });
+    return 0;
+  } catch (error) {
+    io.err(messageOf(error));
+    return 1;
+  }
+}
+
 async function doctor(flags: Flags, io: CliIo): Promise<number> {
   const checks = await runDoctor({
     cwd: io.cwd,
@@ -158,9 +187,19 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
     const parsed = parseArgs({
       args: argv,
       allowPositionals: true,
-      options: { hours: { type: 'string' }, config: { type: 'string' } },
+      options: {
+        hours: { type: 'string' },
+        config: { type: 'string' },
+        yes: { type: 'boolean' },
+        'sonar-properties': { type: 'string' },
+      },
     });
-    flags = { hours: parsed.values.hours, config: parsed.values.config };
+    flags = {
+      hours: parsed.values.hours,
+      config: parsed.values.config,
+      yes: parsed.values.yes,
+      sonarProperties: parsed.values['sonar-properties'],
+    };
     command = parsed.positionals[0];
     nightId = parsed.positionals[1];
   } catch (error) {
@@ -177,6 +216,8 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       return doctor(flags, io);
     case 'report':
       return report(nightId, flags, io);
+    case 'init-target':
+      return initTargetCommand(flags, io);
     default:
       io.err(USAGE);
       return 1;

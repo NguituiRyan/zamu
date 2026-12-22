@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rename as renameFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, basename } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -14,14 +14,22 @@ function isRetryable(error: unknown): boolean {
   return code !== undefined && RETRYABLE.has(code);
 }
 
-async function renameWithRetry(from: string, to: string): Promise<void> {
+export interface RenameOptions {
+  rename?: (from: string, to: string) => Promise<void>;
+  pause?: (ms: number) => Promise<void>;
+}
+
+// Windows can hold a file open for a moment (EPERM or EBUSY); the rename is retried with a growing pause.
+export async function renameWithRetry(from: string, to: string, options: RenameOptions = {}): Promise<void> {
+  const rename = options.rename ?? renameFile;
+  const pause = options.pause ?? sleep;
   for (let attempt = 1; ; attempt += 1) {
     try {
       await rename(from, to);
       return;
     } catch (error) {
       if (!isRetryable(error) || attempt >= RENAME_ATTEMPTS) throw error;
-      await sleep(20 * attempt);
+      await pause(20 * attempt);
     }
   }
 }

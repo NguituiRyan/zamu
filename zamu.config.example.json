@@ -1,0 +1,34 @@
+{
+  "target": {
+    "repo": "your-name/your-repo",
+    "nightBranch": "night-shift",
+    "workspace": ".zamu/workspace",
+    "install": [],
+    "checks": []
+  },
+  "sonar": {
+    "host": "https://sonarcloud.io",
+    "organization": "your-org",
+    "projectKey": "your-name_your-repo"
+  },
+  "shift": {
+    "hours": 7,
+    "maxUsd": 5,
+    "patrolMinutes": 10,
+    "maxAttempts": 2
+  },
+  "limits": {
+    "maxFiles": 3,
+    "maxChangedLines": 120,
+    "handsOff": []
+  },
+  "tirion": {
+    "command": "tirion",
+    "model": "claude-haiku-5-5",
+    "providerProfile": "anthropic",
+    "timeoutSeconds": 900
+  },
+  "agents": {
+    "model": "anthropic:claude-haiku-5-5"
+  }
+}

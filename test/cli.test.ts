@@ -129,6 +129,41 @@ test('an unknown command prints usage and exits 1', async () => {
   }
 });
 
+test('init-target without --yes prints the plan and exits 0', async () => {
+  const dir = await tempDir();
+  try {
+    await writeConfig(dir, GOOD_CONFIG);
+    const { io, out } = captureIo(dir, {}, { exec: failingExec });
+    assert.equal(await main(['init-target'], io), 0);
+    assert.ok(out.some((line) => line.includes('would create night-shift')));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('init-target --yes exits 1 with gh\'s message when gh fails', async () => {
+  const dir = await tempDir();
+  try {
+    await writeConfig(dir, GOOD_CONFIG);
+    const { io, err } = captureIo(dir, {}, { exec: failingExec });
+    assert.equal(await main(['init-target', '--yes'], io), 1);
+    assert.match(err.join('\n'), /gh api repos\/owner\/zamu failed: not here/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('init-target exits 1 when there is no config file', async () => {
+  const dir = await tempDir();
+  try {
+    const { io, err } = captureIo(dir, {});
+    assert.equal(await main(['init-target'], io), 1);
+    assert.match(err.join('\n'), /ENOENT/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('status reports that no night is in progress', async () => {
   const dir = await tempDir();
   try {
