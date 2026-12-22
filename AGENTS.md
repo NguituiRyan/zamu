@@ -10,3 +10,4 @@ Read `docs/BRIEF.md` first: it is the plan, and its rules win over convenience.
 - Tests make no network calls and use no keys. Temporary folders come from `mkdtemp` and are removed afterwards.
 - Do not commit.
 - Your own shell runs in a sandbox. On Windows it refuses `taskkill`, so killing a process tree must fall back to `child.kill()` when `taskkill` exits with anything but 0. If a test hangs, stop it after a minute and look for the cause instead of waiting. Use `node --test --test-timeout=30000 <file>`.
+- The sandbox also refuses git transport (`push`, `fetch`, `clone`, `ls-remote`), even to a local folder. Tests that use a local bare repository are right to have, but they can only run outside: check them by reading, run everything else, and say so in your answer. They are run for you after your turn, and any failure comes back to you.
