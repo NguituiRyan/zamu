@@ -44,8 +44,9 @@ a { color: var(--ink); }
 }
 @media print { @page { size: A4; margin: 16mm; } }
 /* Added for the web copy, the only change of style: long file names wrap instead of stretching the page. */
-.page { overflow-wrap: anywhere; }
-@media (min-width: 481px) { .book td:nth-child(-n+2) { white-space: nowrap; } }
+.page { overflow-wrap: break-word; }
+.book td:nth-child(n+3), .changed td:nth-child(2) { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .page { overflow-wrap: anywhere; } }
 </style>
 </head>
 <body>
