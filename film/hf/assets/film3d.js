@@ -30,7 +30,7 @@
     // With the parcel: folded, tied, checked, wheeled to the gate, let in, up to its window.
     [T(0) - 0.6, move([
       [T(0), [-5.75, 1.95, 1.2], [-7.15, 0.82, -1.6], 34], [T(2.9), [-6.15, 1.78, 0.8], [-7.1, 0.88, -1.6], 33], [T(4.6), [-5.35, 1.72, 0.85], [-6.35, 1.0, -1.65], 34], [T(7.6), [-4.9, 1.78, 1.7], [-6.1, 0.98, -1.55], 36], [T(8.5), [-2.4, 1.75, 4.9], [-3.6, 0.95, -0.4], 38], [T(9.8), [1.0, 1.75, 6.6], [3.2, 2.1, -3.4], 40], [T(11.6), [1.7, 1.95, 5.4], [3.3, 2.45, -3.6], 38],
-      [T(14.7), [1.9, 2.05, 5.0], [3.5, 2.5, -3.6], 38], [T(15.8), [2.3, 2.3, 4.8], [4.0, 2.9, -4], 39], [T(18.0), add(HW, [-3.6, -2.6, 13.6]), add(HW, [0.9, -0.5, 0]), 34], [T(18.9), add(HW, [-3.9, -2.6, 13.9]), add(HW, [0.8, -0.5, 0]), 34], [T(21.4), add(HW, [-9.5, -3.2, 25.5]), add(HW, [-2.6, -1.6, 0]), 40]])],
+      [T(14.7), [1.9, 2.05, 5.0], [3.6, 2.45, -3.6], 38], [T(17.1), [2.35, 2.2, 4.1], [4.3, 2.6, -4], 38], [T(18.3), add(HW, [-3.6, -2.6, 13.6]), add(HW, [0.9, -0.5, 0]), 34], [T(18.9), add(HW, [-3.9, -2.6, 13.9]), add(HW, [0.8, -0.5, 0]), 34], [T(21.4), add(HW, [-9.5, -3.2, 25.5]), add(HW, [-2.6, -1.6, 0]), 40]])],
     // One wide place for the cut of the power and for its return.
     [P(0), move([[P(2.9), [-6.6, 2.7, 21.5], [1.8, 5.9, -11], 45], [A(0.6), [-7.4, 2.9, 21.7], [1.8, 6.5, -11], 45], [A(8.4), [-10.4, 3.4, 22.6], [2.8, 5.0, -11], 43]], { from: 0.5, to: 0.6 })],
     // The same place seven hours earlier, in daylight; then up and back while the hours run.
@@ -40,7 +40,7 @@
   const cam = (t) => { let c = CAM[0][1]; for (const [a, f] of CAM) if (t >= a - 1e-6) c = f; return c(t); };
 
   // ---- the clock ----
-  const [L0, L1] = N.lapse || [G(0.5), G(14.8)], lapse = path([[L0, start], [L1, end]].map(([a, b]) => [a, b]), { from: 1, to: 1 }), whenAt = (h) => (end > start ? L0 + ((h - start) / (end - start)) * (L1 - L0) : L0), cutHour = N.restarts?.[0]?.at ?? null, darkHour = evening(cutHour ?? 0) ?? 20.4, ticketHour = evening(plan.hero?.end ?? 0) ?? 19.6;
+  const begin = (N.tickets || []).find((x) => x.id === N.restarts?.[0]?.ticket)?.end ?? start, [L0, L1] = N.lapse || [G(0.5), G(14.8)], lapse = path([[L0, begin], [L1, end]].map(([a, b]) => [a, b]), { from: 1, to: 1 }), whenAt = (h) => (h <= begin + 1e-6 ? -1 : end > begin ? L0 + ((h - begin) / (end - begin)) * (L1 - L0) : L0), cutHour = N.restarts?.[0]?.at ?? null, darkHour = evening(cutHour ?? 0) ?? 20.4, ticketHour = evening(plan.hero?.end ?? 0) ?? 19.6;
   // The film opens at ten at night, at the bad moment; while the page fills the frame the clock goes back to dusk, where the shift begins.
   const TEN = evening(end) ? 22 : 18.78;
   // Before sunrise the sky is the evening's played backwards: 06:24 is this film's 18:32.
@@ -60,7 +60,7 @@
     firstPage = planned.slice(0, 2), writing = (list, k) => { if (!list.length) return null; const size = (l) => world?.booth.count(l) ?? 0, done = size(list.slice(0, -1)), sum = size(list); return { entries: list, chars: lerp(done, sum, k) }; };
 
   // ---- the parcel's way ----
-  const BENCH = [BX, 1.135, BZ + 0.1], CHECK = [BX + 0.93, 1.135, BZ + 0.1], EDGE = [BX + 1.45, 1.15, BZ + 0.1], ONCART = [-4.5, 0.757, 0.12], road = path([[T(8.35), [-4.5, 0.12]], [T(8.9), [-2.6, 0.62]], [T(9.7), [1.9, 0.8]], [T(10.4), [4.7, -0.2]], [T(10.9), [5.55, -1.55]]]), yardWay = path([[T(15.05), [5.55, -1.55]], [T(16.2), [6.6, -7]], [T(16.9), [HW[0], -11.6]]]);
+  const BENCH = [BX, 1.135, BZ + 0.1], CHECK = [BX + 0.93, 1.135, BZ + 0.1], EDGE = [BX + 1.45, 1.15, BZ + 0.1], ONCART = [-4.5, 0.757, 0.12], road = path([[T(8.35), [-4.5, 0.12]], [T(8.9), [-2.6, 0.62]], [T(9.7), [1.9, 0.8]], [T(10.4), [4.7, -0.2]], [T(10.9), [5.55, -1.55]]]), yardWay = path([[T(15.25), [5.55, -1.55]], [T(16.35), [6.35, -5.6]], [T(17.3), [HW[0], -11.6]]]);
   const cartAt = (t) => { const p = t < T(14) ? road(t) : yardWay(t), q = t < T(14) ? road(t + 0.04) : yardWay(t + 0.04), o = t < T(14) ? road(t - 0.04) : yardWay(t - 0.04), dx = q[0] - o[0], dz = q[1] - o[1], moving = Math.hypot(dx, dz) > 1e-4; return { p, turn: moving ? Math.atan2(-dz, dx) : t < T(8.6) ? 0 : t < T(14) ? 1.02 : 1.3, moving }; };
   const goods = (t) => {
     if (t < T(0) - 1) return t < R(3) ? { at: BENCH, turn: 0.12, glow: t < K(0) ? 0.6 : 0 } : { at: BENCH, turn: 0.12, fold: lerp(0.12, 1, on(t, R(6.0), R(9.2))), tied: on(t, R(9.4), R(10)), glow: 0.5 * on(t, R(4.3), R(5)) };
@@ -69,8 +69,8 @@
     const fold = on(t, T(0.2), T(2.0)), tied = on(t, T(1.8), T(3.0)), s1 = on(t, T(3.2), T(4.45)), s2 = on(t, T(7.6), T(7.95)), s3 = clamp((t - T(7.95)) / 0.4), base = { fold, tied, glow: 0.55, turn: lerp(0.12, 0, s1) };
     if (t < T(7.6)) return { ...base, at: BENCH.map((x, i) => lerp(x, CHECK[i], s1)) }; if (t < T(7.95)) return { ...base, at: CHECK.map((x, i) => lerp(x, EDGE[i], s2)) };
     if (t < T(8.35)) { const k = s3 * s3 * 0.6 + s3 * 0.4; return { ...base, at: EDGE.map((x, i) => lerp(x, ONCART[i], k) + (i === 1 ? 0.07 * Math.sin(Math.PI * s3) : 0)), turn: lerp(0, -0.9, Math.sin(Math.PI * Math.min(1, s3 * 1.2)) * 0.9), pitch: 0 }; }
-    if (t < T(16.9)) { const c = cartAt(t); return { ...base, at: [c.p[0], 0.757 + (c.moving ? 0.006 * Math.sin(t * 41) : 0), c.p[1]], turn: c.turn }; }
-    const up = on(t, T(16.9), T(18.5)), into = on(t, T(18.45), T(18.75)); if (t > T(18.8)) return null; return { ...base, at: [HW[0], lerp(0.9, HW[1] - 0.05, up), lerp(-11.7, -12.95, into)], turn: 0.35 * (1 - up) + 0.06 * Math.sin((t - T(17)) * 3) * (1 - into), scale: 1 - 0.35 * into, rope: into < 0.6 };
+    if (t < T(17.3)) { const c = cartAt(t); return { ...base, at: [c.p[0], 0.757 + (c.moving ? 0.006 * Math.sin(t * 41) : 0), c.p[1]], turn: c.turn }; }
+    const up = on(t, T(17.3), T(18.5)), into = on(t, T(18.45), T(18.75)); if (t > T(18.8)) return null; return { ...base, at: [HW[0], lerp(0.9, HW[1] - 0.05, up), lerp(-11.7, -12.95, into)], turn: 0.35 * (1 - up) + 0.06 * Math.sin((t - T(17.3)) * 3) * (1 - into), scale: 1 - 0.35 * into, rope: into < 0.6 };
   };
 
   // ---- the state of the world at second t ----
@@ -89,7 +89,7 @@
       const beam = path([[K(0.9), [-18, 8.5, -13]], [K(2.6), [0, 7.4, -13]], [K(4.35), [18, 8.6, -13], "stop"], [K(6.6), [6, 9.6, -13]], [K(8.8), [W18[0] + 2.5, W18[1] - 0.6, -13]], [R(1.6), [W18[0], W18[1], -13]], [R(4), [W18[0], W18[1], -13]]])(t), wide = lerp(0.36, 0.17, on(t, K(6.5), R(1.6)));
       s.torch = { on: on(t, K(0.95), K(1.1)) * (1 - on(t, R(3.9), R(4.5))) * lerp(0.62, 0.2, on(t, K(6.5), R(1.6))), from: [beam[0] * 0.55 - 2, 1.75, 4.2], to: beam, angle: wide }; s.plates = on(t, R(1.4), R(2.1)) * (1 - on(t, R(4), R(4.6))); s.plateGlow = 0.12;
     } else if (t < P(0)) { // ticket
-      const green = t >= T(FILM.cover["ticket-gate"][1] - 0.45); s.gate = green ? 1 : 0; s.boom = on(t, T(14.75), T(15.95)) * (1 - on(t, T(16.3), T(17.7))); /* closes behind the parcel, while the page is up */ s.exposure = lerp(1, 1.3, on(t, T(16.3), T(17.5))); s.check = t < T(4.3) ? 0.25 : 1; s.bench = lerp(0.62, 1, on(t, T(7.6), T(9.2))); if (t > T(8)) s.check = lerp(1, 0.4, on(t, T(8), T(9))); const w = beforeHero.slice(), light = T(18.75), u = t - light, f = new Float32Array(SLOTS); if (heroSlot >= 0) { w[heroSlot] = u > 0 ? Math.min(1, u / 0.1) : 0; f[heroSlot] = 1.5 * pulse(u); } s.windows = w; s.flash = f; s.tags = none.map((_, i) => (parked.some((x) => slotOf(x.window) === i && x.end <= (plan.hero?.end ?? 0)) ? 1 : 0));
+      const green = t >= T(FILM.cover["ticket-gate"][1] - 0.45); s.gate = green ? 1 : 0; s.boom = on(t, T(14.95), T(15.85)) * (1 - on(t, T(17.6), T(18.3))); /* closes behind the parcel, while the page is up */ s.exposure = lerp(1, 1.3, on(t, T(16.3), T(17.5))); s.check = t < T(4.3) ? 0.25 : 1; s.bench = lerp(0.62, 1, on(t, T(7.6), T(9.2))); if (t > T(8)) s.check = lerp(1, 0.4, on(t, T(8), T(9))); const w = beforeHero.slice(), light = T(18.75), u = t - light, f = new Float32Array(SLOTS); if (heroSlot >= 0) { w[heroSlot] = u > 0 ? Math.min(1, u / 0.1) : 0; f[heroSlot] = 1.5 * pulse(u); } s.windows = w; s.flash = f; s.tags = none.map((_, i) => (parked.some((x) => slotOf(x.window) === i && x.end <= (plan.hero?.end ?? 0)) ? 1 : 0));
       s.plates = on(t, T(18.0), T(18.3)) * (1 - on(t, T(19.6), T(20.6))); s.plateGlow = 0.14; const cc = cartAt(t); s.cart = { at: cc.p, turn: t < T(8.35) ? 0 : cc.turn, roll: (t < T(14) ? cc.p[0] + 4.5 : 10 + Math.abs(cc.p[1])) / 0.3 }; if (t < T(8.35)) s.cart = { at: [-4.5, 0.12], turn: 0, roll: 0 };
       if (s.parcel?.rope) s.rope = [s.parcel.at[0], s.parcel.at[1] + 0.12, HW[1] + 2.1, s.parcel.at[2]]; s.street = s.door = s.desk = s.monitor = on(t, T(7.6), T(9.2)); // from nothing: these lamps cost time and cannot be seen from the bench
     } else if (t < G(0)) { // plug, back

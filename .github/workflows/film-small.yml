@@ -13,7 +13,7 @@ concurrency:
 jobs:
   small:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -23,6 +23,6 @@ jobs:
         run: |
           g() { python3 -c "import json,sys;print(json.load(open('film/small.json'))[sys.argv[1]])" "$1"; }
           mkdir -p /tmp/in small; gh run download "$(g run)" -n film -D /tmp/in
-          timeout 180 bash film/tools/small_av1.sh "$(ls /tmp/in/*.mp4 | head -1)" "small/$(g name).mp4" "$(g seconds)" "$(g compare)"
+          timeout 1080 bash film/tools/small_av1.sh "$(ls /tmp/in/*.mp4 | head -1)" "small/$(g name).mp4" "$(g seconds)" "$(g compare)"
       - uses: actions/upload-artifact@v4
         with: { name: small, path: small, compression-level: 0, retention-days: 14 }

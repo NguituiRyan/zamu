@@ -2,7 +2,7 @@
   <style>
     #root { position: absolute; inset: 0; overflow: hidden; }
     #build-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0b1017; }
-    .build-word { left: 110px; top: 690px; font-size: 236px; color: #ffb35c; }
+    .build-word { left: 110px; top: 640px; font-size: 236px; color: #ffb35c; }
     #build-note { right: 0; top: 0; padding: 14px 40px 14px 28px; background: #0b1017; color: #b9b2a2; }
   </style>
   <div id="root" data-composition-id="build" data-width="1920" data-height="1080">
@@ -27,7 +27,7 @@
         rec.player.at(t); const c = cam(t), leave = K.to(t, END - 0.2, END, "in"); K.place(rec.sheet, c); rec.light(t, beats);
         if (t < FULL) K.warp(stage, FILM3D.rect("monitor", film)); else K.css(stage, { transform: `translateY(${(-1080 * 0.35 * leave).toFixed(1)}px)`, filter: leave > 0 ? `blur(${(leave * 10).toFixed(1)}px)` : "none" });
         const b = beats.find((x) => t >= x.at && t < x.out); beats.forEach((x) => x.word(t));
-        if (b) { const y = b.b[1] + 34, a = K.on(c, b.b[0], y), z = K.on(c, b.b[0] + b.b[2], y); rule(t, b.at + 0.1, b.out - 0.1, a, z); svg.children[0].setAttribute("stroke", b.color); const k = K.to(t, b.at + 0.22, b.at + 0.5, "expo"); tie.setAttribute("stroke", b.color); tie.setAttribute("d", `M${(a[0] + 2).toFixed(1)} ${a[1].toFixed(1)} L${(a[0] + 2).toFixed(1)} 672 L130 672 L130 716`); tie.setAttribute("stroke-dashoffset", (1 - k).toFixed(4)); tie.style.opacity = 1 - K.to(t, b.out - 0.1, b.out, "in"); } else { rule(-1, 0, 0, [0, 0], [0, 0]); tie.style.opacity = 0; }
+        if (b) { const y = b.b[1] + 34, a = K.on(c, b.b[0], y), z = K.on(c, b.b[0] + b.b[2], y); rule(t, b.at + 0.1, b.out - 0.1, a, z); svg.children[0].setAttribute("stroke", b.color); const k = K.to(t, b.at + 0.22, b.at + 0.5, "expo"); tie.setAttribute("stroke", b.color); tie.setAttribute("d", `M${(a[0] + 2).toFixed(1)} ${a[1].toFixed(1)} L${(a[0] + 2).toFixed(1)} 640 L130 640 L130 668`); tie.setAttribute("stroke-dashoffset", (1 - k).toFixed(4)); tie.style.opacity = 1 - K.to(t, b.out - 0.1, b.out, "in"); } else { rule(-1, 0, 0, [0, 0], [0, 0]); tie.style.opacity = 0; }
         K.css($("#build-note"), { opacity: K.to(t, FULL, FULL + 0.2, "line") });
       });
     })();

@@ -8,8 +8,8 @@ const TABLE = {
   build: { cast: "02a-r1", play: [[0, 17.2, 38, 8], [4.5, 58.2, 62.2, 8], [5.72, 340, 343, 8], [6.72, 379.7, 381.3, 8], [7.32, 397.0, 399.0, 8]],
     focus: { brief: { at: 38, find: "docs/BRIEF.md, docs/prompts/02-tools.md" }, code: { at: 62.2, find: "src\\exec.ts · +128 −0" }, tests: { at: 343, find: "All 15 guard tests pass." }, broke: { at: 381.3, find: "npm.cmd run typecheck · exit 2" }, fixed: { at: 399, find: "src/exec.ts · +3 −1" } } },
   // Tonight: the recording that ends with the kill, and the one that begins with the restart.
-  kill: { cast: "night-a", play: [[0.34, -31, -0.0, 20]], focus: { last: { at: -0.0, find: "T-002 | prepare: branch" } } },
-  back: { cast: "night-b", play: [[0, 15.3, 15.5, 1], [4.2, 15.5, 174.6, 40]], focus: { picked: { at: 15.5, find: "picked up T-" } } },
+  kill: { cast: "night-a", play: [[0.02, -15, -0.0, 20]], focus: { last: { at: -0.0, find: "T-002 | prepare: branch" } } },
+  back: { cast: "night-b", play: [[0, 15.3, 15.5, 1], [3.9, 15.5, 66.6, 40], [5.7, 160.8, 174.6, 12]], focus: { picked: { at: 15.5, find: "picked up T-" } } },
 };
 mkdirSync(cache, { recursive: true }); const only = process.argv.slice(2), file = join(here, "casts.js");
 const all = existsSync(file) ? JSON.parse(readFileSync(file, "utf8").replace(/^window\.CASTS = /, "").replace(/;\s*$/, "")) : {};

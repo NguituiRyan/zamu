@@ -1,43 +1,41 @@
 <template>
   <style>
     #root { position: absolute; inset: 0; }
-    #back-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(3,5,9,.8) 0%, rgba(3,5,9,.66) 30%, rgba(3,5,9,.3) 52%, rgba(3,5,9,0) 64%); }
-    #back-term { position: absolute; left: 110px; top: 446px; width: 1700px; height: 256px; background: rgba(7,11,17,.95); border: 2px solid #46536a; box-shadow: 0 30px 90px rgba(0,0,0,.7); overflow: hidden; }
-    #back-bar { position: absolute; left: 0; right: 0; top: 0; height: 62px; background: #1a2230; }
-    #back-cmd { position: absolute; left: 28px; top: 0; font-size: 36px; line-height: 60px; font-weight: 700; color: #f7efdd; white-space: pre; }
-    #back-real { position: absolute; right: 26px; top: 0; font-size: 26px; line-height: 60px; color: #b9b2a2; }
-    #back-body { position: absolute; left: 0; top: 62px; width: 1700px; height: 192px; overflow: hidden; }
+    #back-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(3,5,9,.86) 0%, rgba(3,5,9,.74) 32%, rgba(3,5,9,.4) 56%, rgba(3,5,9,0) 70%); }
     #back-steps { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
-    .back-step { position: absolute; top: 762px; text-shadow: 0 2px 4px rgba(3,5,9,.9), 0 0 24px rgba(3,5,9,.8); }
+    .back-step { position: absolute; top: 726px; text-shadow: 0 2px 4px rgba(3,5,9,.9), 0 0 24px rgba(3,5,9,.8); }
     .back-step b { display: block; font-family: inherit; font-weight: 800; font-size: 60px; line-height: 70px; }
     .back-step i { display: block; font-style: normal; font-size: 30px; line-height: 44px; }
-    #back-kill { position: absolute; top: 716px; font-size: 28px; line-height: 38px; font-weight: 700; color: #160605; background: #ff6a58; padding: 2px 12px 4px; white-space: nowrap; }
+    #back-saved { position: absolute; left: 110px; top: 850px; font-size: 28px; line-height: 38px; color: #cfe4ff; white-space: pre; text-shadow: 0 2px 4px rgba(3,5,9,.9), 0 0 20px rgba(3,5,9,.9); }
+    #back-kill { position: absolute; top: 680px; font-size: 28px; line-height: 38px; font-weight: 700; color: #160605; background: #ff6a58; padding: 2px 12px 4px; white-space: nowrap; }
   </style>
   <div id="root" data-composition-id="back" data-width="1920" data-height="1080">
     <div id="back-shade" data-layout-ignore></div>
-    <div id="back-term" class="k-mono" data-layout-allow-overflow data-layout-allow-overlap><div id="back-body" data-layout-allow-overflow></div><div id="back-bar"></div><div id="back-cmd"></div><div id="back-real"></div></div>
+    <div id="back-term"></div>
     <div id="back-steps"></div>
+    <div id="back-saved" class="k-mono">Omega checkpoint,
+not repeated</div>
     <div id="back-kill" class="k-mono"></div>
   </div>
   <script>
     (() => {
-      const K = KIT, N = K.night, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("08-back", w, n, f), svg = K.svg($("#back-steps"));
-      const T = { one: S("one", 0, 0.64), picks: S("picks", 0, 1.83), ticket: S("ticket", 0, 2.55), step: S("step", 0, 3.6), nothing: S("nothing", 0, 4.3), done: S("done", 0, 5.33), twice: S("twice", 0, 5.72) };
-      // The recording itself, cropped to its first lines: the title bar carries the recording's own command, the body is what the program printed.
-      const rec = K.recording($("#back-body"), "back"), cast = rec.cast, command = "> " + (cast ? cast.command : "??"), SC = 1.16, TOP = 7, first = cast ? cast.frames.find((f) => f.lines.length && f.lines[0].map((r) => r[0]).join("").includes("picked up")) : null, said = first ? first.lines[0].map((r) => r[0]).join("") : "";
-      $("#back-real").textContent = "real recording · 19:53:38";
-      const at = (i) => [110 + 2 + (K.cell.left + i * K.cell.w) * SC - 10, 446 + 2 + 62 + TOP + K.cell.h * SC], rules = [[/T-\d+/, T.ticket - 0.1], [/step \d+ of \d+/, T.step - 0.25]].map(([re, when]) => { const m = said.match(re); return m && { from: m.index, to: m.index + m[0].length, at: when, rule: K.underline(svg, "#ffb35c", 6) }; }).filter(Boolean);
-      // The seven steps of that ticket, each with the time the log gives it; the kill stands between the two groups.
+      const K = KIT, N = K.night, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("08-back", w, n, f);
+      const T = { one: S("one", 0, 0.64), picks: S("picks", 0, 1.83), ticket: S("ticket", 0, 2.55), step: S("step", 0, 3.6), nothing: S("nothing", 0, 4.3) };
+      // The same window as in the scene before, opened again: the title bar carries the recording's own command, the rows are what the program printed.
+      const term = K.terminal($("#back-term"), "back", { left: 110, top: 290, width: 1700, rows: 7, title: "", note: "real recording from 19:53:38, faster" }), cast = term.rec.cast, command = "> " + (cast ? cast.command : "??"), textOf = (f) => f.lines.map((r) => r.map((x) => x[0]).join("")), first = cast ? cast.frames.find((f) => f.lines.length && textOf(f)[0].includes("picked up")) : null, said = first ? textOf(first)[0] : "";
+      const svg = K.svg($("#back-steps")), rules = [[/T-\d+/, T.ticket - 0.1], [/step \d+ of \d+/, T.step - 0.25]].map(([re, when]) => { const m = said.match(re); return m && { from: m.index, to: m.index + m[0].length, at: when, rule: K.underline(svg, "#ffb35c", 6) }; }).filter(Boolean);
+      // The seven steps of that ticket, each with the time the log gives it. One appears when its line is on the screen above, never before.
+      const filmOf = (c) => { for (const [a, b, ca, cb] of cast ? cast.segments : []) if (c <= cb + 1e-6) return c <= ca ? a : a + ((c - ca) / (cb - ca)) * (b - a); return 0; }, shows = (what) => { const f = cast && cast.frames.find((x) => textOf(x).some((l) => l.includes(what))); return f ? filmOf(f.t) : 0; };
       const id = (said.match(/T-\d+/) || N.restarts.slice(-1).map((r) => r.ticket))[0], cutAt = N.log.findIndex((e) => e.text.includes("picked up " + id)), steps = N.log.map((e, i) => ({ ...e, i, m: e.text.match(new RegExp("^" + id + " \\| (prepare|fix|check|submit|gate|inspect):")) || (e.text.startsWith(id + " landed") && [0, "landed"]) })).filter((e) => e.m).map((e) => ({ name: e.m[1], at: e.at, late: e.i > cutAt })), before = steps.filter((s) => !s.late).length;
-      const X = steps.length ? Math.min(290, (1750 - 150) / steps.length) : 200, tags = steps.map((s, i) => { const e = K.el($("#back-steps"), "back-step k-disp"); const n = document.createElement("b"), c = document.createElement("i"); n.textContent = s.name; c.textContent = s.at; c.className = "k-mono"; e.append(n, c); const x = 110 + i * X + (s.late ? 150 : 0); e.style.left = x + "px"; n.style.fontSize = Math.min(60, Math.floor(X * 0.23)) + "px"; return { e, x, s, at: s.late ? T.nothing + 0.75 + (i - before) * 0.42 : T.nothing + i * 0.14 }; });
-      const gap = 110 + before * X + 20, bar = K.path(svg, { stroke: "#ff6a58", "stroke-width": 5 }), kill = $("#back-kill"); bar.setAttribute("d", `M${gap} 752 L${gap} 888`); kill.textContent = "killed 19:52:55"; kill.style.left = gap - 3 + "px"; // casts/plug-a.log
+      const X = steps.length ? Math.min(290, (1750 - 150) / steps.length) : 200, tags = steps.map((s, i) => { const e = K.el($("#back-steps"), "back-step k-disp"), n = document.createElement("b"), c = document.createElement("i"); n.textContent = s.name; c.textContent = s.at; c.className = "k-mono"; e.append(n, c); const x = 110 + i * X + (s.late ? 150 : 0); e.style.left = x + "px"; n.style.fontSize = Math.min(60, Math.floor(X * 0.23)) + "px"; return { e, s, at: s.late ? shows(s.name === "landed" ? id + " landed" : `${id} | ${s.name}:`) + 0.08 : T.step - 0.55 }; });
+      const gap = 110 + before * X + 20, bar = K.path(svg, { stroke: "#ff6a58", "stroke-width": 5 }), kill = $("#back-kill"); bar.setAttribute("d", `M${gap} 716 L${gap} 852`); kill.textContent = "killed 19:52:55"; kill.style.left = gap - 3 + "px"; // casts/plug-a.log
       K.scene("back", (t) => {
-        const up = K.to(t, 0.14, 0.46, "expo"); K.css($("#back-term"), { visibility: t > 0.14 ? "visible" : "hidden", opacity: K.clamp(up * 2), transform: `translateY(${((1 - up) * 70).toFixed(1)}px)` });
-        const typed = Math.floor(K.clamp((t - T.one + 0.1) / 0.85) * command.length), text = command.slice(0, Math.max(2, typed)) + (t < T.picks ? "\u2588" : ""), cmd = $("#back-cmd"); if (cmd.textContent !== text) cmd.textContent = text;
-        // The first line comes when the voice says it; the rest runs on in the recording's own order.
-        rec.player.at(t); K.place(rec.sheet, { x: -10, y: TOP - K.cell.top * SC, s: SC }); rec.sheet.style.visibility = t >= T.picks - 0.15 ? "visible" : "hidden"; rules.forEach((r) => r.rule(t, r.at, undefined, at(r.from), at(r.to)));
-        tags.forEach((g) => { const k = K.to(t, g.at, g.at + 0.35, "expo"); K.css(g.e, { visibility: t >= g.at ? "visible" : "hidden", opacity: K.clamp((t - g.at) / 0.08), color: g.s.late ? "#ffd28a" : "#f7efdd", transform: `translateY(${((1 - k) * 26).toFixed(1)}px)` }); });
-        bar.setAttribute("stroke-dashoffset", (1 - K.to(t, T.nothing + 0.45, T.nothing + 0.7, "out")).toFixed(4)); K.css(kill, { visibility: t >= T.nothing + 0.5 ? "visible" : "hidden", opacity: K.clamp((t - T.nothing - 0.5) / 0.1) });
+        const up = K.to(t, 0.14, 0.46, "expo"); K.css(term.box, { visibility: t > 0.14 ? "visible" : "hidden", opacity: K.clamp(up * 2), transform: `translateY(${((1 - up) * 70).toFixed(1)}px)` });
+        const typed = Math.floor(K.clamp((t - T.one + 0.1) / 0.85) * command.length), text = command.slice(0, Math.max(2, typed)) + (t < T.picks ? "\u2588" : ""); if (term.head.textContent !== text) term.head.textContent = text; term.lamp.style.background = t >= T.picks - 0.15 ? "#46e08a" : "#8b93a5";
+        term.at(t); term.rec.sheet.style.visibility = t >= T.picks - 0.15 ? "visible" : "hidden"; rules.forEach((r) => r.rule(t, r.at, undefined, term.place(0, r.from), term.place(0, r.to)));
+        tags.forEach((g) => { const k = K.to(t, g.at, g.at + 0.35, "expo"); K.css(g.e, { visibility: t >= g.at ? "visible" : "hidden", opacity: K.clamp((t - g.at) / 0.08), color: g.s.name === "landed" ? "#46e08a" : g.s.late ? "#ffd28a" : "#f7efdd", transform: `translateY(${((1 - k) * 26).toFixed(1)}px)` }); });
+        bar.setAttribute("stroke-dashoffset", (1 - K.to(t, T.step - 0.3, T.step - 0.05, "out")).toFixed(4)); K.css(kill, { visibility: t >= T.step - 0.25 ? "visible" : "hidden", opacity: K.clamp((t - T.step + 0.25) / 0.1) });
+        K.css($("#back-saved"), { visibility: t >= T.nothing ? "visible" : "hidden", opacity: K.to(t, T.nothing, T.nothing + 0.25, "soft") });
       });
     })();
   </script>

@@ -76,6 +76,25 @@
     const player = window.mountCast(term, name, cast ? cast.segments : [[0, 1, 0, 1]]), box = (f) => { const q = cast?.focus?.[f]; return q ? [K.cell.left + q.from * K.cell.w, K.cell.top + q.row * K.cell.h, (q.to - q.from) * K.cell.w, K.cell.h] : [24, 500, 600, 31]; };
     const light = (t, list) => { let row = -1, k = 0; for (const f of list) if (t >= f.at) { const v = to(t, f.at, f.at + 0.25) * (1 - leave(t, f.out, 0.2)); if (v > 0) { row = cast?.focus?.[f.name]?.row ?? -1; k = v; } } for (let i = 0; i < term.children.length; i++) term.children[i].style.opacity = i === row ? 1 : mix(1, 0.2, k).toFixed(3); };
     return { sheet, term, cast, player, box, light }; };
+  // A window with a title bar that shows a real recording: one row for each line of the log, newest at the bottom; the date at the left edge is cut off,
+  // and a line that the terminal wrapped shows its first row and "…". at(film seconds in the scene); rows() = the lines on the screen; place(row, column) in frame units.
+  K.terminal = (parent, name, { left, top, width, rows, scale = 1.13, title, note, cut = 11 }) => {
+    const BAR = 58, LH = K.cell.h * scale, box = K.el(parent, "k-mono"), body = K.el(box, ""), bar = K.el(box, ""), head = K.el(bar, "", title), side = K.el(bar, "", note), lamp = K.el(bar, ""), rec = K.recording(body, name), wide = Math.floor((width - 40) / (K.cell.w * scale)); let all = [], shown = [];
+    box.setAttribute("data-layout-allow-overflow", ""); box.setAttribute("data-layout-allow-overlap", ""); body.setAttribute("data-layout-allow-overflow", "");
+    css(box, { position: "absolute", left: left + "px", top: top + "px", width: width + "px", height: BAR + rows * LH + 24 + "px", background: "rgba(7,11,17,.96)", border: "2px solid #46536a", boxShadow: "0 30px 90px rgba(0,0,0,.7)", overflow: "hidden" });
+    css(bar, { position: "absolute", left: "0", right: "0", top: "0", height: BAR + "px", background: "#1a2230" }); css(body, { position: "absolute", left: "20px", top: BAR + "px", width: width - 20 + "px", height: rows * LH + 24 + "px", overflow: "hidden" });
+    css(lamp, { position: "absolute", left: "24px", top: "21px", width: "16px", height: "16px", borderRadius: "50%", background: "#46e08a" }); css(head, { position: "absolute", left: "58px", top: "0", fontSize: "34px", lineHeight: "56px", fontWeight: "700", color: "#f7efdd", whiteSpace: "pre" }); css(side, { position: "absolute", right: "26px", top: "0", fontSize: "28px", lineHeight: "56px", color: "#b9b2a2" });
+    const x0 = -(K.cell.left + cut * K.cell.w) * scale, y0 = 12 - K.cell.top * scale; let last = -1;
+    const at = (t) => {
+      rec.player.at(t); const kids = [...rec.term.children]; if (kids.length !== last || kids.some((e) => e.style.display === "" && !e.dataset.seen)) {
+        const text = kids.map((e) => e.textContent), starts = (i) => /^20\d\d-\d\d-\d\dT/.test(text[i] || ""); shown = [];
+        kids.forEach((e, i) => { e.dataset.seen = "1"; if (!starts(i)) return void (e.style.display = "none"); const more = text[i + 1] !== undefined && text[i + 1].trim() && !starts(i + 1), full = text[i].trimEnd(); if (more || full.length > cut + wide) e.textContent = full.slice(0, cut + wide - 1) + "\u2026"; shown.push(e.textContent); }); kids.filter((e) => e.style.display !== "none").slice(0, -rows).forEach((e) => (e.style.display = "none")); last = kids.length; all = shown;
+      }
+      K.place(rec.sheet, { x: x0, y: y0, s: scale }); return shown;
+    };
+    const row = (i) => i - Math.max(0, shown.length - rows), place = (i, column) => [left + 2 + 20 + (column - cut) * K.cell.w * scale, top + 2 + BAR + 12 + (row(i) + 1) * LH];
+    return { box, body, head, side, lamp, rec, at, place, rows: () => all, height: BAR + rows * LH + 28 };
+  };
   // A line drawn under words on a sheet, in frame units, and a big word tied to it.
   K.underline = (svg, color = "#ffb35c", width = 6) => { const p = K.path(svg, { stroke: color, "stroke-width": width, "stroke-linecap": "butt" }); return (t, at, out, a, b) => { const k = to(t, at, at + 0.32, "out"), g = leave(t, out, 0.14); p.style.opacity = t >= at ? 1 - g : 0; p.setAttribute("d", `M${a[0].toFixed(1)} ${a[1].toFixed(1)} L${b[0].toFixed(1)} ${b[1].toFixed(1)}`); p.setAttribute("stroke-dashoffset", (1 - k).toFixed(4)); }; };
   // An opening that grows out of a lamp: the page is seen through a circle around a point of the frame.

@@ -31,6 +31,7 @@
       $("#own-why").textContent = "Security Rating on New Code:\nworse than A"; const why = (t) => K.css($("#own-why"), { visibility: t >= T.red + 0.25 && t < T.fixed - 0.2 ? "visible" : "hidden", clipPath: `inset(-5% ${((1 - K.to(t, T.red + 0.25, T.red + 0.65, "expo")) * 100).toFixed(1)}% -5% 0)`, opacity: 1 - K.to(t, T.fixed - 0.3, T.fixed - 0.2, "in") });
       $("#own-found").textContent = "7 issues\nfixed."; const found = K.title($("#own-found"), { kind: "roll", each: [T.fixed - 0.1, T.fixed, T.found - 0.3], out: T.green - 0.42, exit: 0.14 });
       const when = (p) => (p.shot.at ? new Date(new Date(p.shot.at).getTime() + 3 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : ""), note = $("#own-note"); 
+      K.paper($("#own-stage"), a, 300, 52)(1); // the subtitles stand on empty paper
       K.scene("own-gate", (t) => {
         const c = cam(t), slip = K.to(t, 0, 0.5, "expo"), w = K.to(t, T.green - 0.5, T.green, "inOut"); K.place(a.sheet, c); K.place(b.sheet, { ...c, x: c.x + (mid(ca).x - mid(cb).x) * c.s, y: c.y + (mid(ca).y - mid(cb).y) * c.s });
         K.css($("#own-stage"), { transform: `translateY(${((1 - slip) * 62).toFixed(2)}%)` }); K.css($("#own-second"), { visibility: w > 0 ? "visible" : "hidden", clipPath: `inset(${((1 - w) * 100).toFixed(2)}% 0 0 0)` });

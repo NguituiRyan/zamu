@@ -11,15 +11,18 @@
     #ticket-commit { left: 110px; top: 640px; font-size: 200px; }
     #ticket-green { left: 110px; top: 580px; font-size: 330px; color: #1fae63; }
     #ticket-sonar { left: 96px; top: 640px; font-size: 270px; }
-    #ticket-rule1 { left: 110px; top: 530px; font-size: 190px; } #ticket-rule2 { left: 110px; top: 712px; font-size: 190px; color: #ffb35c; }
+    .ticket-rule1 { left: 110px; top: 618px; font-size: 150px; } .ticket-rule2 { left: 110px; top: 764px; font-size: 150px; color: #ffb35c; }
+    #ticket-limit { left: 1010px; top: 742px; font-size: 40px; line-height: 56px; white-space: pre; }
   </style>
   <div id="root" data-composition-id="ticket" data-width="1920" data-height="1080">
     <div class="ticket-low" id="ticket-low"></div>
     <div id="ticket-pins"></div>
+    <div class="ticket-low" id="ticket-low2" data-layout-ignore></div>
+    <div class="k-title ticket-rule1" id="ticket-rule1">No green gate,</div>
+    <div class="k-title ticket-rule2" id="ticket-rule2">no merge.</div>
     <div class="ticket-page" id="ticket-diff" data-layout-allow-overflow></div>
     <div class="ticket-page" id="ticket-gate" data-layout-allow-overflow></div>
     <div class="ticket-page" id="ticket-merged" data-layout-allow-overflow></div>
-    <div class="ticket-low" id="ticket-low2" data-layout-ignore></div>
     <div id="ticket-top"></div>
     <div class="k-title" id="ticket-id"></div>
     <div class="k-title" id="ticket-one">One file.</div>
@@ -27,8 +30,7 @@
     <div class="k-title" id="ticket-sonar">SonarQube</div>
     <div class="k-title" id="ticket-commit">that commit</div>
     <div class="k-title" id="ticket-green">Green.</div>
-    <div class="k-title" id="ticket-rule1">No green gate,</div>
-    <div class="k-title" id="ticket-rule2">no merge.</div>
+    <div class="k-small k-mono" id="ticket-limit"></div>
   </div>
   <script>
     (() => {
@@ -47,13 +49,16 @@
       // 2. The gate has read exactly this commit.
       const G = C["ticket-gate"], M = C["ticket-merged"], PASS = T.green - 0.55, cm = m(gate, "commit", [574, 160, 64, 22]), ok = m(gate, "gateBox", m(gate, "gate", [247, 326, 200, 64])), okBox = [ok[0] - 8, ok[1] - 8, Math.min(ok[2], 190) + 16, ok[3] + 16];
       const camG = K.camera([{ t: 0, ...mid(cm), s: 4.6, fx: 1010, fy: 400 }, { t: PASS - 0.42, from: G[0] - 0.4, ...mid(cm), s: 5.1, fx: 980, fy: 410, ease: "line" }, { t: PASS + 0.1, from: PASS - 0.42, ...mid(okBox), s: 5.2, fx: 960, fy: 308 }]);
-      const ink = (id, p, light, dark) => ($(id).style.color = p.light ? light : dark); ink("#ticket-commit", gate, "#11161f", "#f7efdd"); ink("#ticket-counts .add", diff, "#1a7f37", "#46e08a"); ink("#ticket-counts .del", diff, "#cf222e", "#ff6a58"); ink("#ticket-rule1", pr, "#11161f", "#f7efdd"); ink("#ticket-rule2", pr, "#b45309", "#ffb35c");
+      const ink = (id, p, light, dark) => ($(id).style.color = p.light ? light : dark); ink("#ticket-commit", gate, "#11161f", "#f7efdd"); ink("#ticket-counts .add", diff, "#1a7f37", "#46e08a"); ink("#ticket-counts .del", diff, "#cf222e", "#ff6a58"); ink("#ticket-limit", diff, "#11161f", "#f7efdd");
+      // The rule stands on the wall by the gate and again, in ink, on the page: where the page opens over it, the words stay.
+      const onPage = (from, cls, dark) => { const e = K.el($("#ticket-merged"), "k-title " + cls, $(from).textContent); e.style.color = pr.light ? dark : ""; e.style.zIndex = 3; e.setAttribute("data-layout-allow-overlap", ""); return e; };
       const paper = [K.paper($("#ticket-diff"), diff), K.paper($("#ticket-gate"), gate, 500, 78), K.paper($("#ticket-merged"), pr, 760, 74)];
-      const ruleG = K.underline(top, gate.light ? "#e06c00" : "#ffb35c", 7), liftG = gate.lift(okBox, { at: PASS - 0.05, zoom: 1.08, dark: 0.7, radius: 10 }), commit = K.title($("#ticket-commit"), { kind: "swell", at: G[0] - 0.12, out: PASS - 0.42, exit: 0.12 }), green = K.title($("#ticket-green"), { kind: "swell", at: T.green, out: M[0] - 0.5, exit: 0.14 });
+      const ruleG = K.underline(top, gate.light ? "#e06c00" : "#ffb35c", 7), liftG = gate.lift(okBox, { at: PASS - 0.05, zoom: 1.08, dark: 0.7, radius: 10 }), commit = K.title($("#ticket-commit"), { kind: "swell", at: G[0] - 0.12, out: PASS - 0.42, exit: 0.12 }), green = K.title($("#ticket-green"), { kind: "swell", at: T.green, out: G[1] + 0.2, exit: 0.14 });
       // 3. Only then the merge.
       const st = m(pr, "state", [32, 122, 94, 32]), stBox = [st[0] - 6, st[1] - 6, st[2] + 12, st[3] + 12];
-      const camM = K.camera([{ t: 0, x: 0, y: 0, s: fit(pr), fx: 0, fy: 0 }, { t: M[0] + 0.95, from: M[0] + 0.1, x: st[0], y: mid(st).y, s: 3.7, fx: 118, fy: 330 }]), liftM = pr.lift(stBox, { at: T.no2 - 0.25, zoom: 1.12, dark: 0.66, radius: 24 });
-      const r1 = K.title($("#ticket-rule1"), { kind: "roll", each: [T.no, T.g2, T.gate2], out: M[1] - 0.22, exit: 0.16 }), r2 = K.title($("#ticket-rule2"), { kind: "roll", each: [T.no2, T.merge], out: M[1] - 0.22, exit: 0.16 });
+      const camM = K.camera([{ t: 0, x: st[0], y: mid(st).y, s: 3.0, fx: 118, fy: 320 }, { t: M[1] + 0.3, from: M[0] - 0.4, x: st[0], y: mid(st).y, s: 3.9, fx: 118, fy: 330, ease: "out" }]), liftM = pr.lift(stBox, { at: M[0] - 0.1, zoom: 1.12, dark: 0.66, radius: 24 });
+      const rules = [["#ticket-rule1", "ticket-rule1", "#11161f", [T.no, T.g2, T.gate2]], ["#ticket-rule2", "ticket-rule2", "#b45309", [T.no2, T.merge]]].flatMap(([id, cls, dark, each]) => [$(id), onPage(id, cls, dark)].map((e, i) => K.title(e, { kind: "roll", each, out: i ? M[1] + 0.1 : M[0], exit: 0.16 })));
+      const LIMIT = "8 lines in 1 file\nlimit: 120 lines, 3 files", total = (+count.added || 0) + (+count.removed || 0); $("#ticket-limit").textContent = total === 8 ? LIMIT : "??"; // zamu.config.json: limits
       const win = ticket.window >= 0 ? ticket.window : 0, landed = K.pin(pins, svg, { point: "window:" + win, text: ticket.path.split("/").pop() + (ticket.end ? "  landed " + K.clock(ticket.end) : ""), dx: 70, dy: -70, at: T.argue + 0.12, size: 44, out: 20.9, color: "#ffd28a", plate: "lit" });
       // A page opens out of the thing it belongs to, and closes back into it.
       const open = (el, from, t, film, a, b, there, back) => { const k = t < a ? 0 : t < b ? K.to(t, a, a + 0.42, "inOut") : 1 - K.to(t, b, b + 0.34, "inOut"); K.iris(el, K.point(t < (a + b) / 2 ? there : back, film), t < a || t > b + 0.34 ? 0 : k); return t >= a && t <= b + 0.34; };
@@ -63,9 +68,9 @@
         if (inD) { K.place(diff.sheet, camD(t)); diff.dim?.(liftD(t)); } if (inG) { K.place(gate.sheet, camG(t)); gate.dim?.(liftG(t)); } if (inM) { K.place(pr.sheet, camM(t)); pr.dim?.(liftM(t)); }
         const c = camG(t); ruleG(t, G[0] - 0.05, PASS - 0.42, K.on(c, cm[0], cm[1] + cm[3] + 3), K.on(c, cm[0] + cm[2], cm[1] + cm[3] + 3)); commit(t); green(t); $("#ticket-green").style.color = t > G[1] + 0.2 ? "#46e08a" : "";
         const n = $("#ticket-counts"), k = K.to(t, T.small - 0.75, T.small - 0.3, "expo"), g = K.to(t, D[1] - 0.12, D[1], "in"); K.css(n, { visibility: t >= T.small - 0.75 && g < 1 ? "visible" : "hidden", opacity: K.clamp((t - T.small + 0.75) / 0.08) * (1 - g), clipPath: `inset(0 ${((1 - k) * 100).toFixed(1)}% 0 0)` });
-        r1(t); r2(t);
-        const low = K.to(t, T.ticket - 0.6, T.ticket - 0.2, "soft") * (1 - K.to(t, D[0] - 0.4, D[0], "soft")), low2 = K.to(t, G[1] + 0.26, G[1] + 0.6, "soft") * (1 - K.to(t, M[0] - 0.55, M[0] - 0.3, "soft")) * 0.55;
-        paper[0](1); paper[1](1); paper[2](K.to(t, M[0], M[0] + 0.3, "soft")); $("#ticket-low").style.opacity = low.toFixed(3); $("#ticket-low2").style.opacity = low2.toFixed(3);
+        rules.forEach((f) => f(t)); const lim = K.to(t, T.small - 0.2, T.small + 0.2, "expo"); K.css($("#ticket-limit"), { visibility: t >= T.small - 0.2 && g < 1 ? "visible" : "hidden", opacity: 1 - g, clipPath: `inset(-5% ${((1 - lim) * 100).toFixed(1)}% -5% 0)` });
+        const low = K.to(t, T.ticket - 0.6, T.ticket - 0.2, "soft") * (1 - K.to(t, D[0] - 0.4, D[0], "soft")), low2 = K.to(t, G[1] + 0.26, G[1] + 0.6, "soft") * (1 - K.to(t, M[0] + 0.1, M[0] + 0.2, "soft")) * 0.8;
+        paper[0](1); paper[1](1); paper[2](1); $("#ticket-low").style.opacity = low.toFixed(3); $("#ticket-low2").style.opacity = low2.toFixed(3);
       });
     })();
   </script>

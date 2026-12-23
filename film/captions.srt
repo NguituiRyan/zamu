@@ -163,14 +163,13 @@ tests, over the word none.
 That's in the book, too.
 
 39
-00:01:48,500 --> 00:01:52,610
+00:01:48,500 --> 00:01:52,650
 When the shift ends, there is one
 pull request to accept or refuse,
 
 40
-00:01:52,920 --> 00:01:55,070
-and a page that starts
-with what needs you.
+00:01:52,940 --> 00:01:54,950
+and a page that tells you what needs you.
 
 41
 00:01:58,100 --> 00:02:00,290

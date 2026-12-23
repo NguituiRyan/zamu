@@ -2,40 +2,42 @@
   <style>
     #root { position: absolute; inset: 0; overflow: hidden; }
     #plug-stage { position: absolute; inset: 0; overflow: hidden; background: #0b1017; }
-    #plug-band { position: absolute; left: 0; right: 0; bottom: 0; height: 250px; background: linear-gradient(0deg, #0b1017 58%, rgba(11,16,23,0)); }
-    #plug-log { position: absolute; left: 236px; top: 176px; width: 1448px; height: 664px; background: #070b11; border: 3px solid #ff6a58; box-shadow: 0 40px 120px rgba(0,0,0,.85); overflow: hidden; }
-    #plug-bar { position: absolute; left: 0; right: 0; top: 0; height: 66px; background: #ff6a58; color: #160605; font-size: 30px; line-height: 64px; font-weight: 700; padding-left: 34px; }
+    #plug-log { position: absolute; left: 110px; top: 402px; width: 1700px; height: 508px; background: #070b11; border: 3px solid #ff6a58; box-shadow: 0 40px 120px rgba(0,0,0,.85); overflow: hidden; }
+    #plug-bar { position: absolute; left: 0; right: 0; top: 0; height: 58px; background: #ff6a58; color: #160605; font-size: 30px; line-height: 56px; font-weight: 700; padding-left: 34px; }
     .plug-line { position: absolute; left: 34px; font-size: 44px; line-height: 58px; color: #f7efdd; white-space: pre; }
     .plug-proc { position: absolute; width: 440px; font-size: 32px; line-height: 44px; color: #cfd6e2; white-space: pre; }
     .plug-proc i { position: absolute; left: -6px; top: 22px; height: 4px; width: 410px; background: #ff6a58; transform-origin: 0 50%; }
     #plug-no { left: 96px; top: 400px; font-size: 300px; }
-    #plug-note { right: 0; bottom: 0; padding: 14px 40px 14px 28px; background: #0b1017; color: #b9b2a2; }
   </style>
   <div id="root" data-composition-id="plug" data-width="1920" data-height="1080">
     <div id="plug-stage" data-layout-allow-overflow data-layout-allow-occlusion>
-      <div id="plug-band" data-layout-ignore></div>
+      <div id="plug-term"></div>
       <div id="plug-log" class="k-mono" data-layout-allow-overlap><div id="plug-bar">the plug · real log of the kill</div></div>
     </div>
-    <div class="k-small k-mono" id="plug-note" data-layout-allow-overlap>Zamu at work · real recording, 20x</div>
     <div class="k-title" id="plug-no">No warning.</div>
   </div>
   <script>
     (() => {
       const K = KIT, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("07-plug", w, n, f), T = { plug: S("plug", 0, 1.28), kill: S("kill", 0, 1.89), middle: S("middle", 0, 2.49), fix: S("fix", 0, 2.89), no: S("no", 0, 3.53), warning: S("warning", 0, 3.85) }, OFF = FILM.cover.plug[1], END = FILM.black[0] - FILM.scenes.plug[0];
-      const stage = $("#plug-stage"), box = $("#plug-log"), rec = K.recording(stage, "kill"); stage.insertBefore(rec.sheet, stage.firstChild);
-      // casts/plug-a.log, word for word: what the script that pulled the plug wrote while it did so. Two of the nine processes were Tirion at work on T-002.
+      // Above: the terminal Zamu runs in, up to the last thing it ever printed. Below: what the script wrote that killed it.
+      const stage = $("#plug-stage"), box = $("#plug-log"), term = K.terminal($("#plug-term"), "kill", { left: 110, top: 70, width: 1700, rows: 6, title: "> node src/cli.ts start", note: "real recording, 20x" }), DIES = T.fix - 0.1, OPEN = T.plug - 0.3;
+      // casts/plug-a.log, word for word. Two of the nine processes were Tirion at work on T-002.
       const line = (text, top, at, color) => { const e = K.el(box, "plug-line", text); e.style.top = top + "px"; if (color) e.style.color = color; return (t) => (e.style.visibility = t >= at ? "visible" : "hidden"); };
-      const lines = [line("19:52:41 Tirion is at work", 88, T.plug - 0.1, "#ffb35c"), line("19:52:55 pulling the plug on 9 processes", 150, T.kill, "#ff7a69"), line("still alive: 0", 540, T.fix - 0.08)]; box.lastChild.style.fontSize = "76px"; box.lastChild.style.lineHeight = "100px";
-      const procs = ["47952 conhost.exe", "33264 bash.exe", "47072 bash.exe", "28156 bash.exe", "26792 node.exe", "15356 conhost.exe", "31452 node.exe", "26396 tirion.exe", "45944 tirion.exe"].map((text, i) => { const e = K.el(box, "plug-proc", text), cut = document.createElement("i"); e.appendChild(cut); cut.style.width = text.length * 19.2 + 14 + "px"; K.css(e, { left: 40 + (i % 3) * 462 + "px", top: 254 + Math.floor(i / 3) * 92 + "px", color: text.includes("tirion") ? "#ffb35c" : "" }); return { e, cut, at: T.kill + 0.08 + i * 0.02, dead: T.kill + 0.32 + i * 0.066 }; });
-      const cam = K.camera([{ t: 0, x: 960, y: 540, s: 1.04 }, { t: 0.4, x: 960, y: 540, s: 1, ease: "out" }, { t: OFF, from: T.plug - 0.3, x: 960, y: 620, s: 1.12, ease: "line" }]);
-      const no = K.title($("#plug-no"), { kind: "cut", each: [T.no, T.warning] });
+      const lines = [line("19:52:41 Tirion is at work", 72, T.plug - 0.1, "#ffb35c"), line("19:52:55 pulling the plug on 9 processes", 130, T.kill, "#ff7a69"), line("still alive: 0", 390, T.fix - 0.08)]; box.lastChild.style.fontSize = "76px"; box.lastChild.style.lineHeight = "100px";
+      const procs = ["47952 conhost.exe", "33264 bash.exe", "47072 bash.exe", "28156 bash.exe", "26792 node.exe", "15356 conhost.exe", "31452 node.exe", "26396 tirion.exe", "45944 tirion.exe"].map((text, i) => { const e = K.el(box, "plug-proc", text), cut = document.createElement("i"); e.appendChild(cut); cut.style.width = text.length * 19.2 + 14 + "px"; K.css(e, { left: 40 + (i % 3) * 545 + "px", top: 206 + Math.floor(i / 3) * 60 + "px", color: text.includes("tirion") ? "#ffb35c" : "" }); return { e, cut, at: T.kill + 0.08 + i * 0.02, dead: T.kill + 0.32 + i * 0.066 }; });
+      const no = K.title($("#plug-no"), { kind: "cut", each: [T.no, T.warning] }), H = term.height;
       K.scene("plug", (t) => {
-        rec.player.at(t); K.place(rec.sheet, cam(t)); const up = K.to(t, T.plug - 0.3, T.plug - 0.02, "expo"); rec.sheet.style.opacity = K.mix(1, 0.3, up);
-        const jolt = t >= T.kill && t < T.kill + 0.2 ? Math.sin((t - T.kill) * 95) * 9 * (1 - (t - T.kill) / 0.2) : 0; K.css(box, { visibility: up > 0 ? "visible" : "hidden", opacity: K.clamp(up * 2), transform: `translate(${jolt.toFixed(1)}px,${((1 - up) * 90).toFixed(1)}px)` }); lines.forEach((f) => f(t));
-        procs.forEach((p) => { p.e.style.visibility = t >= p.at ? "visible" : "hidden"; const k = K.to(t, p.dead, p.dead + 0.1, "out"); K.css(p.cut, { visibility: t >= p.dead ? "visible" : "hidden", transform: `scaleX(${k.toFixed(3)})` }); p.e.style.opacity = K.mix(1, 0.55, k); });
-        // The picture goes the way an old monitor does: to a line, to a point, to nothing.
-        const k = K.to(t, OFF - 0.14, OFF - 0.05, "in"), l = K.to(t, OFF - 0.05, OFF, "in"), on = t < OFF; K.css(stage, { visibility: on ? "visible" : "hidden", clipPath: k > 0 ? `inset(${(k * 49.8).toFixed(2)}% ${(l * 49.6).toFixed(2)}%)` : "none", backgroundColor: k > 0.9 ? "#cfe4ff" : "#0b1017" }); if (k > 0.9) rec.sheet.style.opacity = 0; if (k > 0.9 || !on) { box.style.visibility = "hidden"; lines.forEach((f) => f(-1)); procs.forEach((p) => (p.e.style.visibility = p.cut.style.visibility = "hidden")); } $("#plug-band").style.visibility = k > 0.9 || !on ? "hidden" : "visible";
-        $("#plug-note").style.visibility = t < T.plug - 0.3 ? "visible" : "hidden"; no(t); if (t >= END) $("#plug-no").style.visibility = "hidden";
+        term.at(t);
+        // Alone at first and large; then it makes room for the other window, and when its last process is gone it shuts like an old monitor.
+        const up = K.to(t, OPEN, OPEN + 0.3, "expo"), push = K.to(t, 0, OPEN, "line"), s = K.mix(1.06 + 0.02 * push, 1, up), y = K.mix(250, 0, up), k = K.to(t, DIES, DIES + 0.09, "in"), l = K.to(t, DIES + 0.09, DIES + 0.17, "in"), dead = t >= DIES + 0.17;
+        const jolt = t >= T.kill && t < T.kill + 0.2 ? Math.sin((t - T.kill) * 95) * 9 * (1 - (t - T.kill) / 0.2) : 0, vis = t < OFF;
+        K.css(term.box, { visibility: vis && !dead ? "visible" : "hidden", transformOrigin: "50% 0", transform: `translate(${(-jolt).toFixed(1)}px,${y.toFixed(1)}px) scale(${s.toFixed(4)})`, clipPath: k > 0 ? `inset(${(k * 49.3).toFixed(2)}% ${(l * 49.6).toFixed(2)}%)` : "none", background: k > 0.8 ? "#cfe4ff" : "rgba(7,11,17,.96)" }); term.lamp.style.background = t >= T.kill + 0.32 ? "#ff6a58" : "#46e08a";
+        K.css(box, { visibility: up > 0 && vis ? "visible" : "hidden", opacity: K.clamp(up * 2), transform: `translate(${jolt.toFixed(1)}px,${((1 - up) * 90).toFixed(1)}px)` }); lines.forEach((f) => f(vis ? t : -1));
+        procs.forEach((p) => { p.e.style.visibility = vis && t >= p.at ? "visible" : "hidden"; const q = K.to(t, p.dead, p.dead + 0.1, "out"); K.css(p.cut, { visibility: vis && t >= p.dead ? "visible" : "hidden", transform: `scaleX(${q.toFixed(3)})` }); p.e.style.opacity = K.mix(1, 0.55, q); });
+        // Then the whole picture goes the same way: to a line, to a point, to nothing.
+        const a = K.to(t, OFF - 0.14, OFF - 0.05, "in"), b = K.to(t, OFF - 0.05, OFF, "in"); K.css(stage, { visibility: vis ? "visible" : "hidden", clipPath: a > 0 ? `inset(${(a * 49.8).toFixed(2)}% ${(b * 49.6).toFixed(2)}%)` : "none", backgroundColor: a > 0.9 ? "#cfe4ff" : "#0b1017" });
+        if (a > 0.9) { box.style.visibility = "hidden"; lines.forEach((f) => f(-1)); procs.forEach((p) => (p.e.style.visibility = p.cut.style.visibility = "hidden")); }
+        no(t); if (t >= END) $("#plug-no").style.visibility = "hidden";
       });
     })();
   </script>
