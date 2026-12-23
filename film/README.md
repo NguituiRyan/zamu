@@ -14,3 +14,7 @@ Rendered on GitHub Actions, five jobs side by side, from the code in this branch
 | 51280586004 | round 2, whole film | 1.87 |
 | 51290715439 | round 3, whole film | 1.74 |
 | 51296022626 | round 3, upload copy | 0.10 |
+| 51298743079 | final, whole film | 2.48 |
+| 51308693264 | final, upload copy | 0.09 |
+
+8.21 runner-hours in all.
