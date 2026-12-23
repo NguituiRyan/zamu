@@ -74,15 +74,15 @@ It wrote the code, ran the tests,
 and fixed what broke.
 
 19
-00:00:47,400 --> 00:00:49,890
+00:00:47,400 --> 00:00:49,850
 Zamu has a SonarQube gate of its own.
 
 20
-00:00:50,200 --> 00:00:51,300
+00:00:50,140 --> 00:00:51,260
 The first time, it failed.
 
 21
-00:00:51,340 --> 00:00:55,770
+00:00:51,300 --> 00:00:55,610
 Tirion fixed what SonarQube found,
 and the gate went green.
 

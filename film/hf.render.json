@@ -1,1 +1,19 @@
-{"project": "film/hf", "duration": 125, "fps": 30, "parts": 5, "cuts": [0, 21, 46, 77, 98.5, 125], "crf": 17, "workers": 3, "audio": "film/audio/mix.flac", "name": "film", "note": "round 1, whole film"}
+{
+  "project": "film/hf",
+  "duration": 125,
+  "fps": 30,
+  "parts": 5,
+  "cuts": [
+    0,
+    21,
+    46,
+    77,
+    98.5,
+    125
+  ],
+  "crf": 17,
+  "workers": 3,
+  "audio": "film/audio/mix.flac",
+  "name": "film",
+  "note": "round 2, whole film"
+}

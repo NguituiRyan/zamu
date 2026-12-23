@@ -2,34 +2,35 @@
   <style>
     #root { position: absolute; inset: 0; }
     .crew-name { left: 92px; top: 500px; font-size: 430px; }
-    #crew-inspector { top: 579px; font-size: 330px; } #crew-inspector-is { top: 532px; }
-    .crew-kind { left: 112px; top: 470px; font-size: 36px; line-height: 46px; text-shadow: 0 0 18px rgba(5,8,14,.9); }
+    #crew-inspector { top: 579px; font-size: 330px; } #crew-inspector-is { top: 514px; }
+    .crew-kind { left: 112px; top: 452px; font-size: 33px; line-height: 46px; padding: 4px 16px 6px; margin-left: -16px; background: rgba(4,7,12,.86); }
+    #crew-clerk-is { top: 884px; } #crew-omega-is { top: 902px; }
     #crew-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(5,8,14,.62) 0%, rgba(5,8,14,.22) 46%, rgba(5,8,14,0) 66%); }
   </style>
   <div id="root" data-composition-id="crew" data-width="1920" data-height="1080">
     <div id="crew-shade" data-layout-ignore></div>
     <div id="crew-pins"></div>
-    <div class="k-title crew-name" id="crew-scout">Scout</div><div class="k-small k-mono crew-kind" id="crew-scout-is">an Omega agent</div>
-    <div class="k-title crew-name" id="crew-fundi">Fundi</div><div class="k-small k-mono crew-kind" id="crew-fundi-is">Swahili for craftsman</div>
-    <div class="k-title crew-name" id="crew-tirion">Tirion</div>
-    <div class="k-title crew-name" id="crew-inspector">Inspector</div><div class="k-small k-mono crew-kind" id="crew-inspector-is">an Omega agent</div>
-    <div class="k-title crew-name" id="crew-clerk">Clerk</div><div class="k-small k-mono crew-kind" id="crew-clerk-is">an Omega agent · the Occurrence Book is the log</div>
-    <div class="k-title crew-name" id="crew-omega">Omega</div>
+    <div class="k-title crew-name" id="crew-scout">Scout</div><div class="k-small k-mono crew-kind" id="crew-scout-is">Omega agent · 19:49 planned T-001 typescript:S7737</div>
+    <div class="k-title crew-name" id="crew-fundi">Fundi</div><div class="k-small k-mono crew-kind" id="crew-fundi-is">Swahili for craftsman</div><div class="k-small k-mono crew-kind" id="crew-fundi-did">19:50 T-001 fix: Tirion changed 1 file(s), $0.004, 19 s</div>
+    <div class="k-title crew-name" id="crew-tirion">Tirion</div><div class="k-small k-mono crew-kind" id="crew-tirion-is">Sonar's coding agent</div>
+    <div class="k-title crew-name" id="crew-inspector">Inspector</div><div class="k-small k-mono crew-kind" id="crew-inspector-is">Omega agent · sent back T-048: a test copied from the code's output</div>
+    <div class="k-title crew-name" id="crew-clerk">Clerk</div><div class="k-small k-mono crew-kind" id="crew-clerk-is">Omega agent · writes the Occurrence Book</div>
+    <div class="k-title crew-name" id="crew-omega">Omega</div><div class="k-small k-mono crew-kind" id="crew-omega-is">runs every step, saves after each one, resumes where it stopped</div>
   </div>
   <script>
     (() => {
       const K = KIT, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("04-crew", w, n, f), pins = $("#crew-pins"), svg = K.svg(pins);
-      const T = { scout: S("scout", 0, 2.36), fundi: S("fundy", 0, 4.76), swahili: S("swahili", 0, 5.58), again: S("fundy", 1, 8.39), tirion: S("tyrion", 0, 9.03), inspector: S("inspector", 0, 10.15), clerk: S("clerk", 0, 12.12), omega: S("omega", 0, 13.79), runs: S("runs", 0, 14.55) };
+      const T = { scout: S("scout", 0, 2.36), fundi: S("fundy", 0, 4.76), swahili: S("swahili", 0, 5.58), makes: S("makes", 0, 7.3), again: S("fundy", 1, 8.39), tirion: S("tyrion", 0, 9.03), inspector: S("inspector", 0, 10.15), clerk: S("clerk", 0, 12.12), omega: S("omega", 0, 13.79), runs: S("runs", 0, 14.55) };
       const C = { scout: "#cfe4ff", fundi: "#ffb35c", inspector: "#ff6a58", clerk: "#ffd28a" };
       const name = (id, at, out, kind, color, seed) => { const e = $("#crew-" + id); e.style.color = color; return K.title(e, { kind, at, out, seed, exit: 0.16 }); };
       const line = (id, at, out) => { const e = $("#crew-" + id); return (t) => K.css(e, { visibility: t >= at && t < out + 0.16 ? "visible" : "hidden", clipPath: `inset(-10% ${((1 - K.to(t, at, at + 0.4, "expo")) * 100).toFixed(1)}% -10% 0)`, opacity: 1 - K.to(t, out, out + 0.16, "in") }); };
       const parts = [
         name("scout", T.scout, T.fundi - 0.32, "swell", C.scout), line("scout-is", T.scout + 0.3, T.fundi - 0.32),
-        name("fundi", T.fundi, T.tirion - 0.12, "swell", C.fundi), line("fundi-is", T.swahili, T.again - 0.2),
-        name("tirion", T.tirion, T.inspector - 0.3, "roll", C.fundi),
+        name("fundi", T.fundi, T.tirion - 0.12, "swell", C.fundi), line("fundi-is", T.swahili, T.makes - 0.16), line("fundi-did", T.makes + 0.05, T.tirion - 0.2),
+        name("tirion", T.tirion, T.inspector - 0.2, "swell", C.fundi), line("tirion-is", T.tirion + 0.1, T.inspector - 0.2),
         name("inspector", T.inspector, T.clerk - 0.32, "swell", C.inspector), line("inspector-is", T.inspector + 0.3, T.clerk - 0.32),
         name("clerk", T.clerk, T.omega - 0.3, "swell", C.clerk), line("clerk-is", T.clerk + 0.3, T.omega - 0.3),
-        name("omega", T.omega, 15.8, "lights", "#f7efdd", 2) ];
+        name("omega", T.omega, 15.8, "lights", "#f7efdd", 2), line("omega-is", T.runs, 15.8) ];
       // Omega runs the shift: one wire through the four lights, then their names.
       const lamps = [["bench", "Fundi", C.fundi, -40, -210], ["scout", "Scout", C.scout, -60, -150], ["gateLamp", "Inspector", C.inspector, 70, -150], ["book", "Clerk", C.clerk, 60, -230]];
       const where = (n, film) => (n === "scout" ? K.point("window:18", film) : K.point(n, film));

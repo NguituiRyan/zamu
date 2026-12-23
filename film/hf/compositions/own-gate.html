@@ -4,7 +4,8 @@
     #own-stage, #own-second { position: absolute; inset: 0; overflow: hidden; }
     #own-second { background: #1b1f2e; }
     .own-word { left: 110px; top: 604px; font-size: 330px; }
-    #own-found { left: 110px; top: 566px; font-size: 172px; line-height: .98; }
+    #own-found { left: 110px; top: 630px; font-size: 172px; line-height: .98; }
+    #own-why { left: 1216px; top: 744px; font-size: 36px; line-height: 50px; color: #ffb4a9; white-space: pre; }
     #own-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 620px; background: linear-gradient(0deg, rgba(4,7,13,.95) 30%, rgba(4,7,13,0)); }
     #own-note { right: 0; top: 0; padding: 14px 40px 14px 28px; background: #0b1017; color: #b9b2a2; }
   </style>
@@ -13,6 +14,7 @@
     <div id="own-second" data-layout-allow-overflow></div>
     <div id="own-shade" data-layout-ignore></div>
     <div class="k-title own-word" id="own-red" style="color:#ff6a58">Failed.</div>
+    <div class="k-small k-mono" id="own-why"></div>
     <div class="k-title" id="own-found"></div>
     <div class="k-title own-word" id="own-green" style="color:#46e08a">Green.</div>
     <div class="k-small k-mono" id="own-note"></div>
@@ -21,17 +23,18 @@
     (() => {
       const K = KIT, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("05b-owngate", w, n, f), T = { red: S("failed", 0, 3.9), fixed: S("fixed", 0, 5.1), found: S("found", 0, 6.3), green: S("green", 0, 7.7) }, F = (window.SHOTS || {}).findings || {}, LEN = 10;
       const a = K.page($("#own-stage"), "gate-own-red"), b = K.page($("#own-second"), "gate-own-green", "SonarQube Cloud shows Passed for zamu:\nnode film/assets/shots/capture.mjs gate-own");
-      const card = (p) => p.shot.marks.card || p.shot.marks.gate || [282, 421, 247, 207], ca = card(a), cb = card(b), mid = (c) => ({ x: c[0] + c[2] / 2, y: c[1] + c[3] / 2 }), W = 1920 / a.shot.w;
+      const card = (p) => p.shot.marks.card || p.shot.marks.gate || [282, 421, 247, 207], both = (c) => [c[0], c[1], 511, c[3]], ca = both(card(a)), cb = both(card(b)), mid = (c) => ({ x: c[0] + c[2] / 2, y: c[1] + c[3] / 2 }), W = 1920 / a.shot.w;
       // The camera goes from the whole page to the gate and stays; the later picture of the same page wipes over the earlier one in the same place.
-      const cam = K.camera([{ t: 0, x: 0, y: 0, s: W, fx: 0, fy: 0 }, { t: T.red + 0.1, from: Math.max(0.75, T.red - 1.7), ...mid(ca), s: 2.75, fx: 1230, fy: 400 }, { t: LEN, x: mid(ca).x, y: mid(ca).y, s: 2.9, fx: 1230, fy: 400, ease: "line" }]);
-      const lifts = [a.lift(ca, { at: T.red - 0.1, zoom: 1.05, dark: 0.7 }), b.lift(cb, { at: T.green - 1.2, zoom: 1.05, dark: 0.7 })], red = K.title($("#own-red"), { kind: "swell", at: T.red, out: T.fixed - 0.3 }), green = K.title($("#own-green"), { kind: "lights", at: T.green, glow: "70,224,138", spread: 0.25 });
-      // The two counts come from SonarQube's own public list (capture.mjs findings).
-      $("#own-found").textContent = `${F.fixed ?? "??"} fixed\nof ${F.total ?? "??"} found.`; const found = K.title($("#own-found"), { kind: "roll", each: [T.fixed - 0.12, T.fixed, T.found - 0.24, T.found - 0.12, T.found], out: T.green - 0.42, exit: 0.14 });
+      const cam = K.camera([{ t: 0, x: 0, y: 0, s: W, fx: 0, fy: 0 }, { t: 1.75, from: 0.42, ...mid(ca), s: 2.45, fx: 960, fy: 340 }, { t: LEN, ...mid(ca), s: 2.75, fx: 960, fy: 346, ease: "line" }]);
+      const lifts = [a.lift(ca, { at: T.red - 0.1, zoom: 1.05, dark: 0.7 }), b.lift(cb, { at: T.green - 1.2, zoom: 1.05, dark: 0.7 })], red = K.title($("#own-red"), { kind: "swell", at: T.red, out: T.fixed - 0.3 }), green = K.title($("#own-green"), { kind: "swell", at: T.green });
+      // The number is the one on the two photographed pages: 7 open issues, then 0. The condition is the one in SonarQube's own list of events for this project.
+      $("#own-why").textContent = "Security Rating on New Code:\nworse than A"; const why = (t) => K.css($("#own-why"), { visibility: t >= T.red + 0.25 && t < T.fixed - 0.2 ? "visible" : "hidden", clipPath: `inset(-5% ${((1 - K.to(t, T.red + 0.25, T.red + 0.65, "expo")) * 100).toFixed(1)}% -5% 0)`, opacity: 1 - K.to(t, T.fixed - 0.3, T.fixed - 0.2, "in") });
+      $("#own-found").textContent = "7 issues\nfixed."; const found = K.title($("#own-found"), { kind: "roll", each: [T.fixed - 0.1, T.fixed, T.found - 0.3], out: T.green - 0.42, exit: 0.14 });
       const when = (p) => (p.shot.at ? new Date(new Date(p.shot.at).getTime() + 3 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : ""), note = $("#own-note"); 
       K.scene("own-gate", (t) => {
         const c = cam(t), slip = K.to(t, 0, 0.5, "expo"), w = K.to(t, T.green - 0.5, T.green, "inOut"); K.place(a.sheet, c); K.place(b.sheet, { ...c, x: c.x + (mid(ca).x - mid(cb).x) * c.s, y: c.y + (mid(ca).y - mid(cb).y) * c.s });
         K.css($("#own-stage"), { transform: `translateY(${((1 - slip) * 62).toFixed(2)}%)` }); K.css($("#own-second"), { visibility: w > 0 ? "visible" : "hidden", clipPath: `inset(${((1 - w) * 100).toFixed(2)}% 0 0 0)` });
-        a.dim?.(lifts[0](t)); if (!b.empty) b.dim(lifts[1](t)); red(t); found(t); if (!b.empty) green(t); else $("#own-green").style.visibility = "hidden"; $("#own-shade").style.opacity = K.to(t, T.red - 0.3, T.red, "soft").toFixed(3);
+        a.dim?.(lifts[0](t)); if (!b.empty) b.dim(lifts[1](t)); red(t); why(t); found(t); if (!b.empty) green(t); else $("#own-green").style.visibility = "hidden"; $("#own-shade").style.opacity = K.to(t, T.red - 0.3, T.red, "soft").toFixed(3);
         const text = "sonarcloud.io · project zamu · " + (w > 0.5 ? when(b) : when(a)); if (note.textContent !== text) note.textContent = text; note.style.visibility = slip >= 0.98 ? "visible" : "hidden";
       });
     })();
