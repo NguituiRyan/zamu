@@ -46,9 +46,9 @@
       const camD = K.camera([{ t: 0, x: 0, y: 0, s: fit(diff), fx: 0, fy: 40 }, { t: D[0] + 1.15, from: D[0] + 0.45, x: 330, y: both[1] + 20, s: 2.9, fx: 940, fy: 380 }]), liftD = diff.lift(both, { at: D[0] + 0.85, zoom: 1.03, dark: 0.66 });
       // 2. The gate has read exactly this commit.
       const G = C["ticket-gate"], M = C["ticket-merged"], PASS = T.green - 0.85, cm = m(gate, "commit", [574, 160, 64, 22]), ok = m(gate, "gateBox", m(gate, "gate", [247, 326, 200, 64])), okBox = [ok[0] - 8, ok[1] - 8, Math.min(ok[2], 220) + 16, ok[3] + 16];
-      const camG = K.camera([{ t: 0, x: 0, y: 0, s: fit(gate), fx: 0, fy: 0 }, { t: T.commit + 0.2, from: G[0] + 0.05, ...mid(cm), s: 4.4, fx: 800, fy: 430, ease: "inOut" }, { t: PASS + 0.08, from: PASS - 0.42, ...mid(okBox), s: 3.6, fx: 800, fy: 400 }]);
+      const camG = K.camera([{ t: 0, ...mid(cm), s: 3.1, fx: 740, fy: 400 }, { t: T.commit + 0.2, from: G[0] + 0.05, ...mid(cm), s: 4.4, fx: 800, fy: 430, ease: "inOut" }, { t: PASS + 0.08, from: PASS - 0.42, ...mid(okBox), s: 3.6, fx: 800, fy: 400 }]);
       const ink = (id, p, light, dark) => ($(id).style.color = p.light ? light : dark); ink("#ticket-commit", gate, "#11161f", "#f7efdd"); ink("#ticket-counts .add", diff, "#1a7f37", "#46e08a"); ink("#ticket-counts .del", diff, "#cf222e", "#ff6a58"); ink("#ticket-rule1", pr, "#11161f", "#f7efdd"); ink("#ticket-rule2", pr, "#b45309", "#ffb35c");
-      const paper = [K.paper($("#ticket-diff"), diff), K.paper($("#ticket-gate"), gate), K.paper($("#ticket-merged"), pr)];
+      const paper = [K.paper($("#ticket-diff"), diff), K.paper($("#ticket-gate"), gate), K.paper($("#ticket-merged"), pr, 760, 74)];
       const ruleG = K.underline(top, gate.light ? "#e06c00" : "#ffb35c", 7), liftG = gate.lift(okBox, { at: PASS - 0.05, zoom: 1.08, dark: 0.7, radius: 10 }), commit = K.title($("#ticket-commit"), { kind: "roll", each: [S("that", 1, 11.94), T.commit + 0.42], out: PASS - 0.42, exit: 0.12 }), green = K.title($("#ticket-green"), { kind: "lights", at: T.green, out: M[0] - 0.5, glow: "70,224,138", spread: 0.16, exit: 0.14 });
       // 3. Only then the merge.
       const st = m(pr, "state", [32, 122, 94, 32]), stBox = [st[0] - 6, st[1] - 6, st[2] + 12, st[3] + 12];
