@@ -170,6 +170,7 @@ Zamu was written during the Night Shift hackathon, 22 and 23 December 2026.
 
 - One shift at a time on one computer. The computer has to stay awake.
 - It has been run on TypeScript projects on Windows and tested on Linux. Other languages need their own check commands, and `src/guard.ts` knows the config files of JavaScript projects only.
+- SonarQube Cloud skips its coverage and duplication conditions when a change has fewer than 20 new lines. That was so for 2 of the night's 31 pull requests, numbers 6 and 7. The other conditions and the project's own checks still applied.
 - The Inspector is a small model. It is the last of three locks and not the strongest one: the checks and the quality gate come first, and a person still accepts the morning's pull request.
 
 ## Licence
