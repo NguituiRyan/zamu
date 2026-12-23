@@ -4,7 +4,7 @@ At ten in the evening on 22 December a coding agent said its work was done. The 
 
 That night the agent said "done" 60 times. Zamu let 30 of those changes in. Eight of the others failed the type check or the tests, and would have been merged by a script that takes "done" for an answer.
 
-**Zamu is a night crew for your SonarQube backlog.** While you sleep it takes the open issues one small ticket at a time, has each one fixed by [Tirion](https://github.com/tirioncode/tirion), Sonar's coding agent, and merges a fix into a separate branch only when your own checks pass and SonarQube's quality gate is green for that exact commit. In the morning you get one pull request to accept or refuse, and a page that starts with what needs you.
+**Zamu is a night crew for your SonarQube backlog.** While you sleep it takes the open issues one small ticket at a time, has each one fixed by [Tirion](https://github.com/tirioncode/tirion), Sonar's coding agent, and merges a fix into a separate branch only when your own checks pass and SonarQube's quality gate is green for that exact commit. In the morning you get one pull request to accept or refuse, and a page that tells you what needs you.
 
 *Zamu* is Swahili for a shift. In Nairobi the night guard's shift is a *zamu ya usiku*, and the guard writes everything that happens in an Occurrence Book. Zamu keeps one too.
 
