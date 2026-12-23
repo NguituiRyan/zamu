@@ -1,0 +1,35 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; }
+    #build-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0b1017; }
+    .build-word { left: 110px; top: 690px; font-size: 236px; color: #ffb35c; }
+    #build-note { right: 0; top: 0; padding: 14px 40px 14px 28px; background: #0b1017; color: #b9b2a2; }
+  </style>
+  <div id="root" data-composition-id="build" data-width="1920" data-height="1080">
+    <div id="build-stage" data-layout-allow-overlap data-layout-allow-overflow data-layout-allow-occlusion></div>
+    <div id="build-top"></div>
+    <div class="k-title build-word" id="build-brief">the brief</div>
+    <div class="k-title build-word" id="build-code">the code</div>
+    <div class="k-title build-word" id="build-tests">the tests</div>
+    <div class="k-title build-word" id="build-broke" style="color:#ff7a69">broke</div>
+    <div class="k-title build-word" id="build-fixed" style="color:#46e08a">fixed</div>
+    <div class="k-small k-mono" id="build-note" data-layout-allow-overlap>Tirion writing Zamu · real recording, 8x</div>
+  </div>
+  <script>
+    (() => {
+      const K = KIT, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("05-build", w, n, f), stage = $("#build-stage"), FULL = FILM.cover.build[0], END = 9;
+      const rec = K.recording(stage, "build"), svg = K.svg($("#build-top")), rule = K.underline(svg), tie = K.path(svg, { stroke: "#ffb35c", "stroke-width": 2 });
+      const T = { brief: S("brief", 0, 2.84), code: S("code", 0, 5.32), tests: S("tests", 0, 6.22), broke: S("fixed", 0, 6.84), fixed: S("broke", 0, 7.48) };
+      // One beat per thing that is named: camera to the real line, the other lines go dark, the words are underlined and the word is tied to them.
+      const beats = [["brief", Math.max(T.brief - 0.1, FULL), 4.42, 2.0], ["code", T.code - 0.42, 5.72, 2.3], ["tests", T.tests - 0.34, 6.66, 2.3], ["broke", T.broke - 0.05, T.fixed - 0.16, 2.1], ["fixed", T.fixed - 0.06, END, 2.3]].map(([name, at, out, s]) => { const b = rec.box(name); return { name, at, out, s, b, key: { x: b[0] + b[2] / 2, y: b[1] + 15, s, fx: 960, fy: 400 }, color: name === "broke" ? "#ff7a69" : name === "fixed" ? "#46e08a" : "#ffb35c", word: K.title($("#build-" + name), { kind: name === "broke" ? "cut" : name === "fixed" ? "lights" : "roll", at: name === "brief" ? T.brief - 0.05 : at, out: out - 0.02, exit: 0.1, spread: 0.2, glow: "70,224,138" }) }; });
+      const keys = [{ t: 0, x: 960, y: 540, s: 1 }, { t: FULL, x: 960, y: 540, s: 1 }]; beats.forEach((b) => { keys.push({ ...b.key, t: b.at + (b.name === "brief" ? 0.45 : 0.16), go: b.out - 0.1 }); }); const cam = K.camera(keys);
+      K.scene("build", (t, film) => {
+        rec.player.at(t); const c = cam(t), leave = K.to(t, END - 0.2, END, "in"); K.place(rec.sheet, c); rec.light(t, beats);
+        if (t < FULL) K.warp(stage, FILM3D.rect("monitor", film)); else K.css(stage, { transform: `translateY(${(-1080 * 0.35 * leave).toFixed(1)}px)`, filter: leave > 0 ? `blur(${(leave * 10).toFixed(1)}px)` : "none" });
+        const b = beats.find((x) => t >= x.at && t < x.out); beats.forEach((x) => x.word(t));
+        if (b) { const y = b.b[1] + 34, a = K.on(c, b.b[0], y), z = K.on(c, b.b[0] + b.b[2], y); rule(t, b.at + 0.1, b.out - 0.1, a, z); svg.children[0].setAttribute("stroke", b.color); const k = K.to(t, b.at + 0.22, b.at + 0.5, "expo"); tie.setAttribute("stroke", b.color); tie.setAttribute("d", `M${(a[0] + 2).toFixed(1)} ${a[1].toFixed(1)} L${(a[0] + 2).toFixed(1)} 672 L130 672 L130 716`); tie.setAttribute("stroke-dashoffset", (1 - k).toFixed(4)); tie.style.opacity = 1 - K.to(t, b.out - 0.1, b.out, "in"); } else { rule(-1, 0, 0, [0, 0], [0, 0]); tie.style.opacity = 0; }
+        K.css($("#build-note"), { opacity: K.to(t, FULL, FULL + 0.2, "line") });
+      });
+    })();
+  </script>
+</template>

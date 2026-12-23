@@ -1,0 +1,44 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #backlog-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(5,8,14,.72) 0%, rgba(5,8,14,.46) 34%, rgba(5,8,14,0) 58%); }
+    #backlog-n { left: 84px; top: 556px; font-size: 400px; }
+    #backlog-what { left: 640px; top: 700px; font-size: 118px; }
+    #backlog-where { left: 646px; top: 838px; font-size: 34px; line-height: 44px; color: #cfe4ff; }
+    #backlog-lines { left: 84px; top: 556px; font-size: 400px; color: #cfe4ff; }
+    #backlog-lines-what { left: 1176px; top: 650px; font-size: 132px; line-height: 1; }
+  </style>
+  <div id="root" data-composition-id="backlog" data-width="1920" data-height="1080">
+    <div id="backlog-shade" data-layout-ignore></div>
+    <div id="backlog-pins" data-layout-allow-overflow></div>
+    <div class="k-title" id="backlog-n"></div>
+    <div class="k-title" id="backlog-what">files waiting</div>
+    <div class="k-small k-mono" id="backlog-where">a public savings-group app, my own repo</div>
+    <div class="k-title" id="backlog-lines"></div>
+    <div class="k-title" id="backlog-lines-what">lines no
+test runs</div>
+  </div>
+  <script>
+    (() => {
+      const K = KIT, N = K.night, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("03-backlog", w, n, f), LEN = FILM.scenes.backlog[1], pins = $("#backlog-pins"), svg = K.svg(pins);
+      // Every number is counted from NIGHT: the files on the crew's list at the start, and their lines that no test reaches.
+      const files = N.files.slice(0, 60), total = N.files.length || null, lines = N.files.length ? N.files.reduce((a, f) => a + f.uncovered, 0) : null, sweep = [1.0, 4.3], swap = S("lines", 0, 5.0), OUT = LEN - 0.45;
+      const put = (e) => (s) => { if (e.textContent !== s) e.textContent = s; }, n = put($("#backlog-n")), m = put($("#backlog-lines")), what = K.title($("#backlog-what"), { kind: "roll", at: sweep[0] + 0.35, out: swap - 0.2 }), whatLines = K.title($("#backlog-lines-what"), { kind: "roll", at: swap + 0.1, out: OUT });
+      const base = (p) => { const q = p.split("/"), last = q.pop(); return /^(route|index|page|data|live)\./.test(last) ? q.pop() + "/" + last : last; };
+      let order = null, tags = [];
+      const prepare = () => { // the order in which the torch finds them, and the names that have room to stand
+        const start = FILM.scenes.backlog[0], at = (i, t) => K.point("window:" + i, start + t); order = files.map((_, i) => ({ i, x: at(i, 3)[0] })).sort((a, b) => a.x - b.x || a.i - b.i); const used = [];
+        order.forEach((o, k) => (o.t = K.mix(sweep[0], sweep[1], (k + 1) / order.length)));
+        for (const i of files.map((_, i) => i).sort((a, b) => files[b].uncovered - files[a].uncovered)) { if (tags.length >= 9) break; const text = base(files[i].path), w = text.length * 16.8 + 74, spots = [2, 5, 8].map((t) => at(i, t)); if (spots.some((p) => !p[2] || p[0] < 40 || p[0] + w > 1860 || p[1] < 90 || p[1] > 560)) continue; const box = [spots[0][0] - 10, spots[0][1] - 74, w, 96]; if (used.some((u) => box[0] < u[0] + u[2] && u[0] < box[0] + box[2] && box[1] < u[1] + u[3] && u[1] < box[1] + box[3])) continue; used.push(box); tags.push(K.pin(pins, svg, { point: "window:" + i, text, dx: 30, dy: -44, at: order.find((o) => o.i === i).t, out: OUT, color: "#dcebff", plate: "lit" })); }
+      };
+      K.scene("backlog", (t, film) => {
+        if (!order) prepare(); tags.forEach((f) => f(t, film)); what(t); whatLines(t);
+        const found = order.filter((o) => t >= o.t).length, part = order.length ? found / order.length : 1, a = $("#backlog-n"), b = $("#backlog-lines"), c = K.to(t, swap - 0.2, swap, "in"), d = K.to(t, OUT, OUT + 0.2, "in");
+        n(total === null ? "??" : String(Math.round(total * part))); K.css(a, { visibility: t >= sweep[0] && c < 1 ? "visible" : "hidden", opacity: 1 - c });
+        const k = K.to(t, swap, swap + 1.1, "expo"); m(lines === null ? "??" : K.num(Math.round(lines * k))); K.css(b, { visibility: t >= swap && d < 1 ? "visible" : "hidden", opacity: 1 - d });
+        K.css($("#backlog-where"), { visibility: t >= sweep[0] + 0.9 && c < 1 ? "visible" : "hidden", opacity: 1 - c, clipPath: `inset(-10% ${((1 - K.to(t, sweep[0] + 0.9, sweep[0] + 1.4, "expo")) * 100).toFixed(1)}% -10% 0)` });
+        $("#backlog-shade").style.opacity = (K.to(t, 0.4, 1.2, "soft") * (1 - d)).toFixed(3);
+      });
+    })();
+  </script>
+</template>

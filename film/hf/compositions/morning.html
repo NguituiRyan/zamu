@@ -1,0 +1,33 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; }
+    .morning-page { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
+    #morning-pr { background: #0d1117; } #morning-report { background: #0b1017; }
+    #morning-low { position: absolute; left: 0; right: 0; bottom: 0; height: 620px; background: linear-gradient(0deg, rgba(4,7,13,.97) 66%, rgba(4,7,13,0)); opacity: 0; }
+    #morning-one { left: 110px; top: 560px; font-size: 250px; } #morning-you { left: 110px; top: 620px; font-size: 250px; color: #ffb35c; }
+  </style>
+  <div id="root" data-composition-id="morning" data-width="1920" data-height="1080">
+    <div class="morning-page" id="morning-pr" data-layout-allow-overflow></div>
+    <div class="morning-page" id="morning-report" data-layout-allow-overflow></div>
+    <div id="morning-low" data-layout-ignore></div>
+    <div class="k-title" id="morning-one">Yes or no.</div>
+    <div class="k-title" id="morning-you">Needs you.</div>
+  </div>
+  <script>
+    (() => {
+      const K = KIT, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("10-morning", w, n, f), T = { one: S("one", 0, 1.95), accept: S("accept", 0, 3.32), or: S("or", 0, 3.79), refuse: S("refuse", 0, 3.95), page: S("page", 0, 5.08), needs: S("needs", 0, 6.43) }, A = FILM.cover.morning[0];
+      const pr = K.page($("#morning-pr"), "pr-final", "the one pull request of the night:\nFINAL_PR=<number> node film/assets/shots/capture.mjs pr-final"), rep = K.page($("#morning-report"), "report", "morning-report.html of the six-hour run:\nREPORT=<file> node film/assets/shots/capture.mjs report");
+      const mid = (b) => ({ x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 }), st = pr.shot.marks.state || [32, 122, 94, 32], stBox = [st[0] - 6, st[1] - 6, st[2] + 12, st[3] + 12], need = rep.shot.marks.list || rep.shot.marks.needs || [60, 250, 880, 150], needBox = [need[0] - 14, need[1] - 6, need[2] + 28, need[3] + 14];
+      const s0 = 1920 / pr.shot.w, camP = K.camera([{ t: 0, x: 0, y: 0, s: s0, fx: 0, fy: 0 }, { t: T.accept, from: A + 0.3, x: st[0], y: mid(st).y, s: 3.3, fx: 118, fy: 330 }]), liftP = pr.lift(stBox, { at: T.accept - 0.15, zoom: 1.1, dark: 0.6, radius: 24 });
+      const r0 = 1920 / rep.shot.w, camR = K.camera([{ t: 0, x: 0, y: 0, s: r0, fx: 0, fy: 0 }, { t: T.needs, from: T.page + 0.5, ...mid(needBox), s: Math.min(2.5, 1800 / needBox[2]), fx: 960, fy: 380 }]), liftR = rep.lift(needBox, { at: T.needs - 0.25, zoom: 1.03, dark: 0.62, radius: 2 });
+      if (pr.light) $("#morning-one").style.color = "#11161f"; const paper = K.paper($("#morning-pr"), pr, 620, 40);
+      const one = K.title($("#morning-one"), { kind: "roll", each: [T.accept, T.or, T.refuse], out: T.page - 0.45, exit: 0.14 }), you = K.title($("#morning-you"), { kind: "roll", each: [T.needs, S("you", 0, 6.8)] });
+      K.scene("morning", (t, film) => {
+        // The pull request opens out of the gate's green lamp; the report rises over it like a page being laid down.
+        const k = K.to(t, A - 0.45, A, "inOut"), r = K.to(t, T.page - 0.35, T.page + 0.25, "inOut"); K.iris($("#morning-pr"), K.point("gateLamp", film), k); if (r >= 1) $("#morning-pr").style.visibility = "hidden";
+        K.place(pr.sheet, camP(t)); pr.dim?.(liftP(t)); K.css($("#morning-report"), { visibility: r > 0 ? "visible" : "hidden", transform: `translateY(${((1 - r) * 100).toFixed(2)}%)` }); K.place(rep.sheet, camR(t)); rep.dim?.(liftR(t)); one(t); you(t);
+        paper(K.to(t, T.accept - 0.3, T.accept, "soft")); $("#morning-low").style.opacity = K.to(t, T.needs - 0.3, T.needs, "soft").toFixed(3);
+      });
+    })();
+  </script>
+</template>

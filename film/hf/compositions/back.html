@@ -1,0 +1,37 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #back-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(3,5,9,.72) 0%, rgba(3,5,9,.58) 24%, rgba(3,5,9,.2) 35%, rgba(3,5,9,0) 42%); }
+    #back-cmd { left: 110px; top: 706px; font-size: 84px; line-height: 106px; font-weight: 700; color: #f7efdd; text-shadow: 0 2px 4px rgba(3,5,9,.9), 0 0 30px rgba(3,5,9,.8); }
+    #back-line { left: 110px; top: 820px; font-size: 52px; line-height: 72px; font-weight: 700; color: #ffd28a; text-shadow: 0 2px 4px rgba(3,5,9,.9), 0 0 24px rgba(3,5,9,.8); }
+    #back-steps { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    .back-step { position: absolute; top: 760px; text-shadow: 0 2px 4px rgba(3,5,9,.9), 0 0 24px rgba(3,5,9,.8); }
+    .back-step b { display: block; font-family: inherit; font-weight: 800; font-size: 60px; line-height: 70px; }
+    .back-step i { display: block; font-style: normal; font-size: 30px; line-height: 44px; }
+  </style>
+  <div id="root" data-composition-id="back" data-width="1920" data-height="1080">
+    <div id="back-shade" data-layout-ignore></div>
+    <div class="k-small k-mono" id="back-cmd"></div>
+    <div class="k-small k-mono" id="back-line"></div>
+    <div id="back-steps"></div>
+  </div>
+  <script>
+    (() => {
+      const K = KIT, N = K.night, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("08-back", w, n, f), cast = (window.CASTS || {}).back, svg = K.svg($("#back-steps"));
+      const T = { one: S("one", 0, 0.64), picks: S("picks", 0, 1.83), ticket: S("ticket", 0, 2.55), step: S("step", 0, 3.6), nothing: S("nothing", 0, 4.3), done: S("done", 0, 5.33), twice: S("twice", 0, 5.72) };
+      // The command is the recording's own; the second line is what the program printed.
+      const command = cast ? cast.command : "??", said = cast?.focus?.picked ? cast.frames.find((f) => f.t >= cast.segments[0][2] && f.lines.length)?.lines.map((l) => l.map((r) => r[0]).join("")).find((l) => l.includes("picked up"))?.replace(/^.*?\|.*?\|\s*/, "").trim() : "??", line = said || "??", CW = 31.2;
+      const rules = [[/T-\d+/, T.ticket - 0.1], [/step \d+ of \d+/, T.step - 0.25]].map(([re, at]) => { const m = line.match(re); return m && { from: m.index, len: m[0].length, at, rule: K.underline(svg, "#ffb35c", 6) }; }).filter(Boolean);
+      // The seven steps of that ticket, each with the time the log gives it; the restart stands between the two groups.
+      const id = (line.match(/T-\d+/) || N.restarts.slice(-1).map((r) => r.ticket))[0], cutAt = N.log.findIndex((e) => e.text.includes("picked up " + id)), steps = N.log.map((e, i) => ({ ...e, i, m: e.text.match(new RegExp("^" + id + " \\| (prepare|fix|check|submit|gate|inspect):")) || (e.text.startsWith(id + " landed") && [0, "landed"]) })).filter((e) => e.m).map((e) => ({ name: e.m[1], at: e.at, late: e.i > cutAt })), before = steps.filter((s) => !s.late).length;
+      const X = steps.length ? Math.min(290, (1750 - 150) / steps.length) : 200, tags = steps.map((s, i) => { const e = K.el($("#back-steps"), "back-step k-disp"); const n = document.createElement("b"), c = document.createElement("i"); n.textContent = s.name; c.textContent = s.at; c.className = "k-mono"; e.append(n, c); const x = 110 + i * X + (s.late ? 150 : 0); e.style.left = x + "px"; n.style.fontSize = Math.min(60, Math.floor(X * 0.23)) + "px"; return { e, x, s, at: s.late ? T.nothing + 0.75 + (i - before) * 0.42 : T.nothing + i * 0.14 }; });
+      const gap = 110 + before * X + 20, bar = K.path(svg, { stroke: "#ff6a58", "stroke-width": 5 }); bar.setAttribute("d", `M${gap} 752 L${gap} 882`);
+      K.scene("back", (t) => {
+        const typed = Math.floor(K.clamp((t - T.one + 0.1) / 0.85) * command.length), text = command.slice(0, typed) + (t < T.picks ? "\u2588" : ""), cmd = $("#back-cmd"), show = t > 0.2; if (cmd.textContent !== text) cmd.textContent = text; const gone = K.to(t, T.nothing - 0.24, T.nothing - 0.06, "in"); K.css(cmd, { visibility: show && gone < 1 ? "visible" : "hidden", opacity: 1 - gone }); // the steps take the place of the command
+        const l = $("#back-line"), s = t >= T.picks - 0.15 ? line : ""; if (l.textContent !== s) l.textContent = s; K.css(l, { visibility: gone < 1 ? "visible" : "hidden", opacity: 1 - gone }); rules.forEach((r) => r.rule(t, r.at, T.nothing - 0.24, [110 + r.from * CW, 894], [110 + (r.from + r.len) * CW, 894]));
+        tags.forEach((g) => { const k = K.to(t, g.at, g.at + 0.35, "expo"); K.css(g.e, { visibility: t >= g.at ? "visible" : "hidden", opacity: K.clamp((t - g.at) / 0.08), color: g.s.late ? "#ffd28a" : "#f7efdd", transform: `translateY(${((1 - k) * 26).toFixed(1)}px)` }); });
+        bar.setAttribute("stroke-dashoffset", (1 - K.to(t, T.nothing + 0.45, T.nothing + 0.7, "out")).toFixed(4));
+      });
+    })();
+  </script>
+</template>

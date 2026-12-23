@@ -1,0 +1,25 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #end-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(5,8,14,.94) 0%, rgba(5,8,14,.66) 48%, rgba(5,8,14,.12) 100%); }
+    #end-name { left: 84px; top: 236px; font-size: 520px; }
+    #end-call { left: 110px; top: 712px; font-size: 112px; color: #ffb35c; }
+    #end-repo { left: 112px; top: 868px; font-size: 46px; line-height: 60px; }
+    #end-by { right: 112px; top: 878px; font-size: 28px; color: #b9b2a2; }
+  </style>
+  <div id="root" data-composition-id="end" data-width="1920" data-height="1080">
+    <div id="end-shade" data-layout-ignore></div>
+    <div class="k-title" id="end-name">ZAMU</div>
+    <div class="k-title" id="end-call">Give it your backlog tonight.</div>
+    <div class="k-small k-mono" id="end-repo">github.com/NguituiRyan/zamu</div>
+    <div class="k-small k-mono" id="end-by">Built by Rytrix · rytrix.co.ke</div>
+  </div>
+  <script>
+    (() => {
+      const K = KIT, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("11-end", w, n, f), T = { zamu: S("zamu", 0, 0.97), open: S("open", 0, 2.2), give: S("give", 0, 3.16) };
+      const name = K.title($("#end-name"), { kind: "lights", at: T.zamu, spread: 0.34, seed: 9 }), call = K.title($("#end-call"), { kind: "roll", each: [T.give, S("it", 0, 3.2), S("your", 0, 3.29), S("backlog", 0, 3.49), S("tonight", 0, 4.09)] });
+      const wipe = (id, at) => { const e = $(id); return (t) => K.css(e, { visibility: t >= at ? "visible" : "hidden", clipPath: `inset(-10% ${((1 - K.to(t, at, at + 0.6, "expo")) * 100).toFixed(1)}% -10% 0)` }); }, repo = wipe("#end-repo", T.open), by = wipe("#end-by", T.give + 1.2);
+      K.scene("end", (t) => { name(t); call(t); repo(t); by(t); $("#end-shade").style.opacity = K.to(t, T.zamu - 0.7, T.zamu + 0.2, "soft").toFixed(3); });
+    })();
+  </script>
+</template>

@@ -1,0 +1,18 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; pointer-events: none; }
+    #cap-line { position: absolute; left: 260px; right: 260px; bottom: 58px; text-align: center; font-size: 33px; line-height: 50px; color: #ffffff; white-space: normal; }
+    #cap-text { background: rgba(4,7,12,.84); padding: 6px 16px 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: pre-line; }
+  </style>
+  <div id="root" data-composition-id="captions" data-width="1920" data-height="1080">
+    <div id="cap-line" class="k-mono" data-layout-allow-overlap data-layout-allow-occlusion><span id="cap-text"></span></div>
+  </div>
+  <script>
+    (() => {
+      // window.CAPTIONS: [{ start, end, text }] in film seconds (from and to are read too). Without the file the subtitles stay empty.
+      const cues = (window.CAPTIONS || []).map((c) => ({ a: c.start ?? c.from ?? c[0], b: c.end ?? c.to ?? c[1], s: String(c.text ?? c[2] ?? "").trim() })), line = document.querySelector("#cap-line"), text = document.querySelector("#cap-text"), tl = gsap.timeline({ paused: true }); let now = 0, shown = null;
+      const draw = (t) => { const c = cues.find((q) => t >= q.a && t < q.b), dark = t >= FILM.black[0] && t < FILM.black[1], s = c && !dark ? c.s : ""; if (s !== shown) { shown = s; text.textContent = s; line.style.visibility = s ? "visible" : "hidden"; } };
+      const s = { get t() { return now; }, set t(v) { now = v; draw(v); } }; tl.fromTo(s, { t: 0 }, { t: FILM.total, duration: FILM.total, ease: "none" }, 0); draw(0); window.__timelines["captions"] = tl;
+    })();
+  </script>
+</template>

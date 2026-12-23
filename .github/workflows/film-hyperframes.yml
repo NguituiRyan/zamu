@@ -1,0 +1,131 @@
+# Renders a HyperFrames film on GitHub's free Linux runners: N parallel time ranges, then one joined 1080p file.
+# Start it by pushing a change to film/hf.render.json on the `film` branch (or by workflow_dispatch if this file is on the default branch).
+name: film-hyperframes
+on:
+  push:
+    branches: [film]
+    paths: [film/hf.render.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: film-render                        # one render at a time in this repo
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+      cfg: ${{ steps.p.outputs.cfg }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: python3 film/tools/plan.py hf film/hf.render.json >> "$GITHUB_OUTPUT"
+  prep:                                      # optional: "prep" in the config is a command that turns rendered 3D frames into the clips the film uses
+    needs: plan
+    if: fromJSON(needs.plan.outputs.cfg).prep != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CFG: ${{ needs.plan.outputs.cfg }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash film/tools/ffmpeg.sh numpy pillow
+      - run: python3 film/tools/fetch_assets.py "$CFG"
+      - name: Build the clips
+        run: touch /tmp/start && ${{ fromJSON(needs.plan.outputs.cfg).prep }}
+      - name: Collect what changed
+        run: mkdir -p /tmp/prepped && cd film && find . -newer /tmp/start -type f -name '*.mp4' -exec cp --parents {} /tmp/prepped/ \; && find /tmp/prepped -type f | xargs ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prepped
+          path: /tmp/prepped
+          compression-level: 0
+          retention-days: 7
+  part:
+    needs: [plan, prep]
+    if: "!failure() && !cancelled()"
+    name: part-${{ matrix.part.id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    env:
+      CFG: ${{ needs.plan.outputs.cfg }}
+      HYPERFRAMES_NO_TELEMETRY: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/hyperframes
+            ~/.cache/puppeteer
+          key: hf-${{ fromJSON(needs.plan.outputs.cfg).hyperframes }}-v1
+      - name: Tools
+        run: |
+          bash film/tools/ffmpeg.sh
+          npx --yes hyperframes@${{ fromJSON(needs.plan.outputs.cfg).hyperframes }} browser ensure
+      - name: Fetch 3D clips from earlier runs
+        if: needs.prep.result != 'success'
+        run: python3 film/tools/fetch_assets.py "$CFG"
+      - uses: actions/download-artifact@v4
+        if: needs.prep.result == 'success'
+        with: { name: prepped, path: film }
+      - name: Render part ${{ matrix.part.i }}
+        run: |
+          S=$(date +%s)
+          npx --yes hyperframes@${{ fromJSON(needs.plan.outputs.cfg).hyperframes }} render "${{ fromJSON(needs.plan.outputs.cfg).project }}" \
+            --start ${{ matrix.part.start }} --end ${{ matrix.part.end }} \
+            --fps ${{ fromJSON(needs.plan.outputs.cfg).fps }} --crf ${{ fromJSON(needs.plan.outputs.cfg).crf }} \
+            --workers ${{ fromJSON(needs.plan.outputs.cfg).workers }} --no-browser-gpu --video-frame-format png \
+            --player-ready-timeout 180000 --protocol-timeout 900000 -o "part-${{ matrix.part.id }}.mp4"
+          ffprobe -v error -count_packets -select_streams v -show_entries stream=nb_read_packets,width,height -of csv=p=0 "part-${{ matrix.part.id }}.mp4"
+          echo "part ${{ matrix.part.id }}: $(( $(date +%s) - S )) s for ${{ matrix.part.start }}-${{ matrix.part.end }} s of film" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hfpart-${{ matrix.part.id }}
+          path: part-${{ matrix.part.id }}.mp4
+          compression-level: 0
+          retention-days: 3
+  join:
+    needs: [plan, part]
+    if: "!failure() && !cancelled()"
+    runs-on: ubuntu-24.04
+    env:
+      CFG: ${{ needs.plan.outputs.cfg }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash film/tools/ffmpeg.sh
+      - uses: actions/download-artifact@v4
+        with: { pattern: hfpart-*, path: parts, merge-multiple: true }
+      - name: Join
+        run: bash film/tools/join_hf.sh "$CFG"
+      - name: Thumbnail (only if the project has thumbnail.html, 1280x720)
+        continue-on-error: true
+        run: |
+          H="${{ fromJSON(needs.plan.outputs.cfg).project }}/thumbnail.html"; [ -f "$H" ] || exit 0
+          google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --allow-file-access-from-files --virtual-time-budget=5000 --window-size=1280,900 --screenshot=/tmp/t.png "file://$PWD/$H"
+          ffmpeg -y -loglevel error -i /tmp/t.png -vf crop=1280:720:0:0 look/thumbnail.png
+          ffmpeg -y -loglevel error -i look/thumbnail.png -q:v 2 look/thumbnail.jpg; ls -l look/thumb*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: look
+          path: look/*
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film
+          path: out/*
+          compression-level: 0
+          retention-days: 14

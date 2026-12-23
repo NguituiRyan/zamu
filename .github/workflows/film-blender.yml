@@ -1,0 +1,104 @@
+# Renders Blender scenes on GitHub's free Linux runners: every scene split over N jobs, frames joined into one clip per scene.
+# Start it by pushing a new or changed film/<name>.blender.json to the `film` branch.
+name: film-blender
+on:
+  push:
+    branches: [film]
+    paths: ['film/*.blender.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: film-render                        # one render at a time in this repo
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+      scenes: ${{ steps.p.outputs.scenes }}
+      cfg: ${{ steps.p.outputs.cfg }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 25 }
+      - id: p
+        run: |
+          B="${{ github.event.before }}"; git cat-file -e "$B^{commit}" 2>/dev/null || B=HEAD~1
+          F=$(git diff --name-only --diff-filter=AM "$B" HEAD -- 'film/*.blender.json'); echo "$F"
+          python3 film/tools/plan.py blender $F >> "$GITHUB_OUTPUT"
+  blender:                                   # one job downloads Blender, checks it, and caches it for all the others
+    needs: plan
+    runs-on: ubuntu-24.04
+    steps:
+      - id: c
+        uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-${{ fromJSON(needs.plan.outputs.cfg).blender }}-linux-x64
+          lookup-only: true
+      - name: Get Blender from an official mirror and check its SHA-256
+        if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          V=${{ fromJSON(needs.plan.outputs.cfg).blender }}; F=blender-$V-linux-x64.tar.xz
+          for M in https://mirrors.dotsrc.org/blender https://ftp.nluug.nl/pub/graphics/blender https://mirror.clarkson.edu/blender; do
+            curl -fsSL --retry 3 -o "$F" "$M/release/Blender${V%.*}/$F" && break
+          done
+          echo "${{ fromJSON(needs.plan.outputs.cfg).sha256 }}  $F" | sha256sum -c -
+          mkdir -p ~/blender && tar -xJf "$F" --strip-components=1 -C ~/blender && rm "$F"
+  frames:
+    needs: [plan, blender]
+    name: ${{ matrix.part.id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 5                        # hard limit for the whole account: 5 jobs at a time, 10 runner-hours a film
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/blender
+          key: blender-${{ fromJSON(needs.plan.outputs.cfg).blender }}-linux-x64
+          fail-on-cache-miss: true
+      - name: Libraries
+        run: bash film/tools/apt.sh libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1
+      - name: Render ${{ matrix.part.id }}
+        env:
+          PART: ${{ toJSON(matrix.part) }}
+        run: |
+          S=$(date +%s)
+          python3 film/tools/run_blender.py
+          echo "${{ matrix.part.id }}: $(ls frames | wc -l) frames in $(( $(date +%s) - S )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.part.scene }}-${{ matrix.part.k }}
+          path: frames
+          compression-level: 0
+          retention-days: 2
+  clip:
+    needs: [plan, frames]
+    name: clip-${{ matrix.scene.name }}
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 5                        # hard limit for the whole account: 5 jobs at a time, 10 runner-hours a film
+      matrix:
+        scene: ${{ fromJSON(needs.plan.outputs.scenes) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash film/tools/ffmpeg.sh
+      - uses: actions/download-artifact@v4
+        with: { pattern: "frames-${{ matrix.scene.name }}-[0-9][0-9]", path: frames, merge-multiple: true }
+      - name: Join
+        env:
+          SCENE: ${{ toJSON(matrix.scene) }}
+        run: python3 film/tools/join_blender.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clip-${{ matrix.scene.name }}
+          path: out/*
+          compression-level: 0
+          retention-days: 14

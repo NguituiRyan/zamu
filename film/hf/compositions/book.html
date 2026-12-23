@@ -1,0 +1,40 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #book-low { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(5,8,14,.9) 0%, rgba(5,8,14,.62) 38%, rgba(5,8,14,0) 70%); }
+    #book-ten { left: 92px; top: 520px; font-size: 380px; color: #cfe4ff; }
+    #book-done { left: 92px; top: 520px; font-size: 380px; }
+    #book-who { left: 96px; top: 560px; font-size: 300px; }
+    .book-log { left: 108px; font-size: 38px; line-height: 50px; font-weight: 700; color: #f7efdd; text-shadow: 0 1px 2px rgba(5,8,14,1), 0 0 16px rgba(5,8,14,.95); }
+    #book-said { top: 424px; } #book-not { top: 474px; color: #ff7a69; }
+    #book-real { right: 40px; top: 26px; font-size: 24px; line-height: 32px; color: #b9b2a2; text-shadow: 0 1px 2px rgba(5,8,14,1), 0 0 12px rgba(5,8,14,.9); }
+    #book-veil { position: absolute; inset: 0; background: linear-gradient(78deg, rgba(5,8,14,.93) 0%, rgba(5,8,14,.8) 46%, rgba(5,8,14,.18) 100%); opacity: 0; }
+    #book-crew { left: 110px; top: 270px; font-size: 248px; }
+    #book-code { left: 110px; top: 512px; font-size: 248px; color: #ffb35c; }
+  </style>
+  <div id="root" data-composition-id="book" data-width="1920" data-height="1080">
+    <div id="book-low" data-layout-ignore></div>
+    <div class="k-title" id="book-ten">22:00</div>
+    <div class="k-title" id="book-done">Done.</div>
+    <div class="k-title" id="book-who">Who checks?</div>
+    <div class="k-small k-mono book-log" id="book-said"></div>
+    <div class="k-small k-mono book-log" id="book-not"></div>
+    <div class="k-small k-mono" id="book-real">real log lines, 22 December 2026</div>
+    <div id="book-veil" data-layout-ignore></div>
+    <div class="k-title" id="book-crew">A night crew</div>
+    <div class="k-title" id="book-code">that checks.</div>
+  </div>
+  <script>
+    (() => {
+      const K = KIT, $ = (s) => document.querySelector(s), S = (w, n, f) => K.say("01-book", w, n, f), M = (w, n, f) => K.say("02-mine", w, n, f), bad = FILM.bad || {};
+      const T = { ten: S("ten", 0, 0.7), agent: S("agent", 0, 1.9), done: S("done", 0, 2.7), isnt: S("isn't", 0, 3.6), so: S("so", 0, 4.4), who: S("who", 0, 4.6), checks: S("checks", 0, 4.8) }, OUT = 6.2;
+      const ten = K.title($("#book-ten"), { kind: "swell", at: T.ten - 0.15, out: T.done - 0.34, exit: 0.14 }), done = K.title($("#book-done"), { kind: "lights", at: T.done, spread: 0.14, off: T.isnt + 0.1, out: T.who - 0.26, exit: 0.14, seed: 4 }), who = K.title($("#book-who"), { kind: "roll", each: [T.who, T.checks], out: OUT, exit: 0.22 });
+      // The two lines are the log's own: what the agent handed in, and what the type check answered twelve seconds later.
+      $("#book-said").textContent = bad.said || "??"; $("#book-not").textContent = bad.answer || "??";
+      const wipe = (id, a) => { const e = $(id); return (t) => { const g = K.to(t, OUT, OUT + 0.2, "in"); K.css(e, { visibility: t >= a && g < 1 ? "visible" : "hidden", opacity: 1 - g, clipPath: `inset(-20% ${((1 - K.to(t, a, a + 0.45, "expo")) * 100).toFixed(1)}% -20% 0)` }); }; }, said = wipe("#book-said", T.done + 0.1), not = wipe("#book-not", T.isnt), real = wipe("#book-real", T.done + 0.1);
+      const night = M("night", 0, 9.5), crew = K.title($("#book-crew"), { kind: "roll", each: [night - 0.12, night, M("crew", 0, 9.86)], out: 11.95 }), code = K.title($("#book-code"), { kind: "roll", each: [M("that", 0, 10.2), M("does", 0, 10.3)], out: 11.95 });
+      // While the pen writes there is no type: the page says "Occurrence Book" itself.
+      K.scene("book", (t) => { ten(t); done(t); who(t); said(t); not(t); real(t); crew(t); code(t); $("#book-low").style.opacity = (K.to(t, 0, 0.6, "soft") * (1 - K.to(t, OUT - 0.1, OUT + 0.6, "soft"))).toFixed(3); $("#book-veil").style.opacity = (K.to(t, night - 0.35, night + 0.1, "soft") * (1 - K.to(t, 11.95, 12.3, "soft"))).toFixed(3); });
+    })();
+  </script>
+</template>

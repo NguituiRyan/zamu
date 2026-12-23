@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- Written by assemble.py. Change the scene table there, not this file. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/kit.css" />
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #05070b; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+      #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      #black { position: absolute; inset: 0; background: #000; opacity: 0; z-index: 50; pointer-events: none; }
+    </style>
+    <script>window.FILM = {"total": 125.0, "bad": {"index": 294, "ticket": "T-035", "said": "21:59  T-035  fix: Tirion changed 1 file(s)", "answer": "22:00  T-035  checks failed: npx tsc --noEmit failed"}, "scenes": {"book": [0, 12.4], "backlog": [12.4, 9.6], "crew": [22.0, 16.0], "build": [38.0, 9.0], "own-gate": [47.0, 10.0], "ticket": [57.0, 21.0], "plug": [78.0, 5.6], "back": [83.6, 8.4], "night": [92.0, 16.0], "morning": [108.0, 9.4], "end": [117.4, 7.6]}, "voice": {"01-book": ["book", 1.0], "02-mine": ["book", 9.1], "03-backlog": ["backlog", 0.4], "04-crew": ["crew", 0.4], "05-build": ["build", 0.5], "05b-owngate": ["own-gate", 0.4], "06-ticket": ["ticket", 0.6], "07-plug": ["plug", 0.5], "08-back": ["back", 0.6], "09-night": ["night", 0.6], "10-morning": ["morning", 0.5], "11-end": ["end", 0.7]}, "full": [[40.0, 47.0], [47.0, 57.0], [61.75, 64.55], [68.5, 71.1], [73.1, 75.0], [78.0, 81.35], [109.5, 117.4]], "cover": {"build": [2.0, 9.0], "own-gate": [0.0, 10.0], "ticket-diff": [4.75, 7.55], "ticket-gate": [11.5, 14.1], "ticket-merged": [16.1, 18.0], "plug": [0.0, 3.35], "morning": [1.5, 9.4]}, "black": [82.9333, 83.6]};</script>
+    <script src="assets/night.js"></script>
+    <script src="assets/words.js"></script>
+    <script src="assets/captions.js"></script>
+    <script src="assets/shots/shots.js"></script>
+    <script src="assets/casts/casts.js"></script>
+    <script src="assets/world.film.js"></script>
+    <script src="assets/film3d.js"></script>
+    <script src="assets/cast-player.js"></script>
+    <script src="assets/kit.js"></script>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="125" data-width="1920" data-height="1080">
+      <canvas id="world" width="1920" height="1080"></canvas>
+      <div id="book" data-composition-id="book" data-composition-src="compositions/book.html" data-start="0" data-duration="12.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="backlog" data-composition-id="backlog" data-composition-src="compositions/backlog.html" data-start="12.4" data-duration="9.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="crew" data-composition-id="crew" data-composition-src="compositions/crew.html" data-start="22" data-duration="16" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="build" data-composition-id="build" data-composition-src="compositions/build.html" data-start="38" data-duration="9" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="own-gate" data-composition-id="own-gate" data-composition-src="compositions/own-gate.html" data-start="47" data-duration="10" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="ticket" data-composition-id="ticket" data-composition-src="compositions/ticket.html" data-start="57" data-duration="21" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="plug" data-composition-id="plug" data-composition-src="compositions/plug.html" data-start="78" data-duration="5.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="back" data-composition-id="back" data-composition-src="compositions/back.html" data-start="83.6" data-duration="8.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="night" data-composition-id="night" data-composition-src="compositions/night.html" data-start="92" data-duration="16" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="morning" data-composition-id="morning" data-composition-src="compositions/morning.html" data-start="108" data-duration="9.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="117.4" data-duration="7.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="captions" data-composition-id="captions" data-composition-src="compositions/captions.html" data-start="0" data-duration="125" data-track-index="9" data-track-kind="captions" data-width="1920" data-height="1080"></div>
+      <div id="black" data-layout-ignore></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#black", { opacity: 1 }, FILM.black[0]);
+      tl.set("#black", { opacity: 0 }, FILM.black[1]);
+      tl.set({}, {}, FILM.total);
+      window.__timelines["main"] = tl;
+      // The 3D world behind everything, drawn from the film's own time.
+      const drawWorld = (t) => { if (window.FILM3D) FILM3D.draw(Math.min(FILM.total, Math.max(0, t))); };
+      window.addEventListener("hf-seek", (e) => drawWorld(e.detail.time));
+      drawWorld(0);
+      // On a graphics chip the shaders of every scene are built once at load, so that the preview does not stop at a cut. In software (the render machine) that would only cost time.
+      if (window.FILM3D && FILM3D.ready) {
+        window.__hf = window.__hf || {}; window.__hf.buildReady = window.__hf.buildReady || {};
+        window.__hf.buildReady.warm = FILM3D.ready.then(() => {
+          const gl = FILM3D.world.renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info"), name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "software";
+          if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return;
+          // Each cut itself, a moment after it, and each place where a page uncovers the world again: every light set of the film is met once.
+          for (const t of [...Object.values(FILM.scenes).flatMap(([start]) => [start, start + 0.05]), ...FILM.full.map(([, end]) => end + 0.05), FILM.black[0] - 0.1, FILM.black[1]]) if (t < FILM.total) FILM3D.draw(t);
+          drawWorld(0);
+        });
+      }
+    </script>
+  </body>
+</html>

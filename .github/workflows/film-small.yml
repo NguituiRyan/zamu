@@ -1,0 +1,28 @@
+# Makes a 1080p AV1 copy under 9.8 MB from a finished film of an earlier run. Start it by pushing a change to film/small.json.
+name: film-small
+on:
+  push:
+    branches: [film]
+    paths: [film/small.json]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: film-small
+  cancel-in-progress: false
+jobs:
+  small:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash film/tools/ffmpeg.sh
+      - name: Encode
+        run: |
+          g() { python3 -c "import json,sys;print(json.load(open('film/small.json'))[sys.argv[1]])" "$1"; }
+          mkdir -p /tmp/in small; gh run download "$(g run)" -n film -D /tmp/in
+          timeout 180 bash film/tools/small_av1.sh "$(ls /tmp/in/*.mp4 | head -1)" "small/$(g name).mp4" "$(g seconds)" "$(g compare)"
+      - uses: actions/upload-artifact@v4
+        with: { name: small, path: small, compression-level: 0, retention-days: 14 }

@@ -1,0 +1,144 @@
+1
+00:00:01,000 --> 00:00:03,400
+In Nairobi, somebody
+watches the gate all night,
+
+2
+00:00:03,440 --> 00:00:05,830
+and writes down everything that happens.
+
+3
+00:00:06,280 --> 00:00:08,570
+One line each, in the Occurrence Book.
+
+4
+00:00:09,100 --> 00:00:10,790
+I built a night crew for code.
+
+5
+00:00:10,900 --> 00:00:12,287
+It keeps one too.
+
+6
+00:00:22,400 --> 00:00:24,010
+Four workers take the shift.
+
+7
+00:00:24,400 --> 00:00:26,370
+The Scout picks what is safe to do alone.
+
+8
+00:00:26,780 --> 00:00:30,030
+The Fundi, that's Swahili for
+craftsman, makes the change.
+
+9
+00:00:30,420 --> 00:00:32,020
+And the Fundi is Tirion.
+
+10
+00:00:32,060 --> 00:00:33,790
+The Inspector reads the result.
+
+11
+00:00:34,140 --> 00:00:35,470
+The Clerk writes the book.
+
+12
+00:00:36,040 --> 00:00:37,290
+Omega runs the shift.
+
+13
+00:00:38,500 --> 00:00:39,990
+Tirion wrote the crew, too.
+
+14
+00:00:40,360 --> 00:00:42,650
+I gave it the brief, one piece at a time.
+
+15
+00:00:42,900 --> 00:00:45,910
+It wrote the code, ran the tests,
+and fixed what broke.
+
+16
+00:00:47,400 --> 00:00:49,890
+Zamu has a SonarQube gate of its own.
+
+17
+00:00:50,200 --> 00:00:51,300
+The first time, it failed.
+
+18
+00:00:51,340 --> 00:00:55,770
+Tirion fixed what SonarQube found,
+and the gate went green.
+
+19
+00:00:57,600 --> 00:01:01,180
+Here is one ticket. Tirion works
+on one file, and nothing else.
+
+20
+00:01:01,220 --> 00:01:04,650
+Plain code checks that
+the change stays small.
+
+21
+00:01:04,960 --> 00:01:07,920
+Then it goes to the gate,
+and the gate is SonarQube.
+
+22
+00:01:07,960 --> 00:01:10,790
+It stays red until that
+exact commit has been read.
+
+23
+00:01:11,480 --> 00:01:13,010
+Green, and the boom goes up.
+
+24
+00:01:13,220 --> 00:01:14,810
+No green gate, no merge.
+
+25
+00:01:15,000 --> 00:01:16,200
+The model can't argue.
+
+26
+00:01:18,500 --> 00:01:19,730
+Now I pull the plug.
+
+27
+00:01:19,920 --> 00:01:22,290
+I kill it in the middle
+of a fix. No warning.
+
+28
+00:01:24,200 --> 00:01:27,690
+One command. It picks up the
+same ticket, at the same step.
+
+29
+00:01:27,860 --> 00:01:29,610
+Nothing finished is done twice.
+
+30
+00:01:48,500 --> 00:01:52,610
+When the shift ends, there is one
+pull request to accept or refuse,
+
+31
+00:01:52,920 --> 00:01:55,070
+and a page that starts
+with what needs you.
+
+32
+00:01:58,100 --> 00:02:00,290
+It's called Zamu. It's open source.
+
+33
+00:02:00,620 --> 00:02:01,820
+Give it your backlog tonight.
+

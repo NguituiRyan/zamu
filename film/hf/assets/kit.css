@@ -1,0 +1,22 @@
+/* Shared look of the film's upper layer. Scenes use these classes and never name a font themselves. */
+@font-face { font-family: "Bricolage Grotesque"; src: url("fonts/BricolageGrotesque.ttf") format("truetype"); font-weight: 200 800; font-stretch: 75% 100%; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono.ttf") format("truetype"); font-weight: 100 800; font-display: block; }
+:root { --paper: #f7efdd; --dim: #b9b2a2; --sodium: #ffb35c; --window: #ffd28a; --torch: #cfe4ff; --red: #ff4a3a; --green: #46e08a; --night: #070b12; }
+.k-title { position: absolute; font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; line-height: .92; letter-spacing: 0; color: var(--paper); white-space: nowrap; font-kerning: none; }
+.k-mono { font-family: "JetBrains Mono", monospace; font-weight: 500; letter-spacing: 0; font-variant-ligatures: none; white-space: nowrap; }
+.k-small { position: absolute; font-size: 28px; line-height: 36px; color: var(--paper); }
+.k-w { display: inline-block; white-space: nowrap; }
+.k-w.k-mask { overflow: hidden; vertical-align: top; padding: .06em .03em .2em; margin: -.06em -.03em -.2em; }
+.k-l { display: inline-grid; margin-right: -.022em; }
+.k-l > * { grid-area: 1 / 1; font-style: normal; font-weight: inherit; }
+.k-g { visibility: hidden; }
+.k-c { display: block; text-align: center; justify-self: center; }
+.k-pin { position: absolute; left: 0; top: 0; font-size: 26px; line-height: 34px; color: var(--paper); text-shadow: 0 1px 2px rgba(5,8,14,.95), 0 0 18px rgba(5,8,14,.9); }
+.k-lines { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+.k-sheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #0b1017; overflow: hidden; }
+.k-term { font-family: "JetBrains Mono", monospace; font-weight: 400; font-size: 26px; line-height: 31px; color: #d5dae2; white-space: pre; font-variant-ligatures: none; }
+.k-term .cl { height: 31px; }
+.k-term .good { color: #a9e6c2; } .k-term .bad { color: #ff9384; }
+.k-slot { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, #14181f 0 46px, #1b212b 46px 92px); }
+.k-slot div { position: absolute; left: 160px; top: 440px; font-size: 44px; line-height: 64px; color: #ffb35c; white-space: pre; }
+.k-disp { font-family: "Bricolage Grotesque", sans-serif; white-space: nowrap; letter-spacing: -.01em; }
