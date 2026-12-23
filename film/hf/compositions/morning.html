@@ -4,10 +4,12 @@
     .morning-page { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
     #morning-pr { background: #0d1117; } #morning-report { background: #0b1017; }
     #morning-low { position: absolute; left: 0; right: 0; bottom: 0; height: 620px; background: linear-gradient(0deg, rgba(4,7,13,.97) 66%, rgba(4,7,13,0)); opacity: 0; }
+    #morning-other { right: 0; top: 0; padding: 14px 40px 14px 28px; background: #11161f; color: #f7efdd; white-space: pre; }
     #morning-one { left: 110px; top: 560px; font-size: 250px; } #morning-you { left: 110px; top: 620px; font-size: 250px; color: #ffb35c; }
   </style>
   <div id="root" data-composition-id="morning" data-width="1920" data-height="1080">
     <div class="morning-page" id="morning-pr" data-layout-allow-overflow></div>
+    <div class="k-small k-mono" id="morning-other">2 open: this and T-048, left for me</div>
     <div class="morning-page" id="morning-report" data-layout-allow-overflow></div>
     <div id="morning-low" data-layout-ignore></div>
     <div id="morning-top"></div>
@@ -28,7 +30,7 @@
         const c = camR(t); rule(t, S("you", 1, 6.62) + 0.35, undefined, K.on(c, WORDS[0], WORDS[2]), K.on(c, WORDS[1], WORDS[2]));
         // The pull request opens out of the gate's green lamp; the report rises over it like a page being laid down.
         const k = K.to(t, A - 0.45, A, "inOut"), r = K.to(t, T.page - 0.35, T.page + 0.25, "inOut"); K.iris($("#morning-pr"), K.point("gateLamp", film), k); if (r >= 1) $("#morning-pr").style.visibility = "hidden";
-        K.place(pr.sheet, camP(t)); pr.dim?.(liftP(t)); K.css($("#morning-report"), { visibility: r > 0 ? "visible" : "hidden", transform: `translateY(${((1 - r) * 100).toFixed(2)}%)` }); K.place(rep.sheet, camR(t)); rep.dim?.(liftR(t)); one(t); you(t);
+        K.place(pr.sheet, camP(t)); { const o = K.to(t, A + 0.15, A + 0.5, "expo"); K.css($("#morning-other"), { visibility: o > 0 && t < T.accept - 0.1 ? "visible" : "hidden", clipPath: `inset(0 0 0 ${((1 - o) * 100).toFixed(1)}%)` }); } pr.dim?.(liftP(t)); K.css($("#morning-report"), { visibility: r > 0 ? "visible" : "hidden", transform: `translateY(${((1 - r) * 100).toFixed(2)}%)` }); K.place(rep.sheet, camR(t)); rep.dim?.(liftR(t)); one(t); you(t);
         paper(K.to(t, T.accept - 0.3, T.accept, "soft")); $("#morning-low").style.opacity = K.to(t, T.needs - 0.3, T.needs, "soft").toFixed(3);
       });
     })();

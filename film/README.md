@@ -12,3 +12,5 @@ Rendered on GitHub Actions, five jobs side by side, from the code in this branch
 | 51262941750 | timing test | 0.19 |
 | 51270243351 | round 1, whole film | 1.74 |
 | 51280586004 | round 2, whole film | 1.87 |
+| 51290715439 | round 3, whole film | 1.73 |
+| 51296022626 | round 3, upload copy | 0.10 |
