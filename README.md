@@ -10,6 +10,8 @@ That night the agent said "done" 60 times. Zamu let 30 of those changes in. Eigh
 
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=NguituiRyan_zamu&metric=alert_status)](https://sonarcloud.io/summary/overall?id=NguituiRyan_zamu)
 
+**[Watch the film (2 minutes)](https://youtu.be/idAp6J_imkA)** · **[Read the morning report](https://angawatch.me/zamu/)** · [The full log of the night](runs/night-2026-12-22T16-49-00-299Z)
+
 ## The crew
 
 | Who | What it is | What it does |
